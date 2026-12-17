@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const cookieParser = require('cookie-parser');
 const { createClient } = require('@supabase/supabase-js');
 const fwRouter = require('./api/firewall/router');
+const epRouter = require('./api/endpoint/router');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -38,6 +39,9 @@ app.use(cookieParser());
 
 // Firewall CTF module — todos los endpoints /api/firewall/*
 app.use('/api/firewall', fwRouter);
+
+// Endpoint CTF module (Sophos SCE) — todos los endpoints /api/endpoint/*
+app.use('/api/endpoint', epRouter);
 
 // Servir archivos estáticos - ajustado para Vercel
 if (process.env.NODE_ENV !== 'production') {

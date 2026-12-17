@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>labsdomo/Endpoint · Caza al adversario · CTF Sophos SCE Cali 2026</title>
+<title>labsdomo/Endpoint · Caza al adversario · CTF Sophos SCE Endpoint</title>
 <meta name="description" content="Laboratorio gamificado tipo Threat Hunt para el curso oficial Sophos SCE Endpoint. 12 misiones de EDR/XDR, 5 niveles + BOSS, hunting en vivo.">
 <meta name="keywords" content="ciberseguridad, informática, educación, formación técnica, capacitación, Sophos Endpoint, EDR, XDR, threat hunting, seguridad de endpoints, laboratorio práctico, training, IT education, certificación">
 <meta name="classification" content="Education, Information Technology">
@@ -933,7 +933,7 @@
         <div class="brand-mark">dp</div>
         <div class="brand-text">
           <div class="brand-wm">labsdomo<span class="slash">/</span>Endpoint</div>
-          <div class="brand-tag">SCE · Sophos Threat Hunt · Cali</div>
+          <div class="brand-tag">SCE · Sophos Threat Hunt</div>
         </div>
       </a>
       <div class="nav-spacer"></div>
@@ -953,14 +953,14 @@
           <div>
             <div class="eyebrow accent">
               <i data-lucide="crosshair" style="width:14px;height:14px"></i>
-              SCE ENDPOINT · CALI · JULIO 2026
+              SCE ENDPOINT · ATC SOPHOS
             </div>
             <h1>
               Caza al <span class="accent-word">adversario</span>.
               <br>Antes de que se mueva.
             </h1>
             <p class="lead">
-              12 misiones de threat hunt sobre Sophos Intercept X, EDR y XDR. Cada reto es un caso real:
+              12 misiones de threat hunt sobre Sophos Endpoint, EDR y XDR. Cada reto es un caso real:
               <span class="mono-inline">root_cause()</span>
               en Threat Case, queries en Live Discover, aislamiento del host comprometido. Sin trivia. Sin atajos.
             </p>
@@ -979,7 +979,7 @@
               </div>
               <div class="stat-pill boss">
                 <i data-lucide="crown" style="width:13px;height:13px"></i>
-                <span class="num">3,200</span> PTS
+                <span class="num">4,200</span> PTS
               </div>
             </div>
             <div class="hero-ctas">
@@ -996,7 +996,7 @@
               <div class="pb-logo">dp</div>
               <div class="pb-text">
                 <div class="eyebrow">Presentado por</div>
-                <div class="pb-name">Domotes · Mayorista de tecnología</div>
+                <div class="pb-name">Domotes · Sophos Platinum Partner y ATC</div>
               </div>
             </div>
           </div>
@@ -1044,7 +1044,7 @@
         <div class="section-head">
           <div class="eyebrow accent">▸ TRAILER · MISIÓN 06 · LIVE DISCOVER</div>
           <h2>Así se siente <span class="accent">cazar un IoC</span>.</h2>
-          <p>Live Discover te deja correr SQL contra la telemetría de todos tus endpoints en vivo. Encuentras el patrón, capturas la evidencia, cierras el caso.</p>
+          <p>Live Discover te deja correr SQL contra la telemetría de tus endpoints en vivo, y el Data Lake contra el historial de toda la flota. Encuentras el patrón, capturas la evidencia, cierras el caso.</p>
         </div>
         <div class="terminal-showcase">
           <div class="term-head">
@@ -1054,14 +1054,14 @@
             <span class="title">~/hunt · MISIÓN 06 · LIVE DISCOVER · sophos.central</span>
           </div>
           <div class="term-body">
-            <span class="ln"><span class="cm">-- Buscar procesos lanzados desde Office con conexión externa en últimas 24h</span></span>
-            <span class="ln"><span class="sql-kw">SELECT</span> hostname, pid, process_name, parent_name, dst_ip, sha256</span>
-            <span class="ln"><span class="sql-kw">FROM</span> sophos.endpoint.processes <span class="sql-kw">p</span></span>
-            <span class="ln"><span class="sql-kw">JOIN</span> sophos.endpoint.network <span class="sql-kw">n</span> <span class="sql-kw">ON</span> p.pid = n.pid</span>
-            <span class="ln"><span class="sql-kw">WHERE</span> parent_name <span class="sql-kw">IN</span> (<span class="vl">'winword.exe'</span>, <span class="vl">'excel.exe'</span>, <span class="vl">'powerpnt.exe'</span>)</span>
-            <span class="ln">&nbsp;&nbsp;<span class="sql-kw">AND</span> NOT n.dst_ip <span class="sql-kw">IN</span> sophos.intel.allowlist</span>
-            <span class="ln">&nbsp;&nbsp;<span class="sql-kw">AND</span> n.ts <span class="sql-kw">&gt;</span> now() - <span class="vl">interval '24 hour'</span></span>
-            <span class="ln"><span class="sql-kw">ORDER BY</span> n.ts <span class="sql-kw">DESC</span>;</span>
+            <span class="ln"><span class="cm">-- Procesos hijos de Office con conexión de red en las últimas 24h</span></span>
+            <span class="ln"><span class="sql-kw">SELECT</span> spj.processName, parent.processName <span class="sql-kw">AS</span> parent, ip.destination, spj.sha256</span>
+            <span class="ln"><span class="sql-kw">FROM</span> sophos_process_journal spj</span>
+            <span class="ln"><span class="sql-kw">JOIN</span> sophos_process_journal parent <span class="sql-kw">ON</span> parent.sophosPID = spj.parentSophosPID</span>
+            <span class="ln"><span class="sql-kw">JOIN</span> sophos_ip_journal ip <span class="sql-kw">ON</span> ip.sophosPID = spj.sophosPID</span>
+            <span class="ln"><span class="sql-kw">WHERE</span> parent.processName <span class="sql-kw">IN</span> (<span class="vl">'winword.exe'</span>, <span class="vl">'excel.exe'</span>, <span class="vl">'powerpnt.exe'</span>)</span>
+            <span class="ln">&nbsp;&nbsp;<span class="sql-kw">AND</span> spj.time <span class="sql-kw">&gt;</span> strftime(<span class="vl">'%s'</span>, <span class="vl">'now'</span>, <span class="vl">'-24 hours'</span>)</span>
+            <span class="ln"><span class="sql-kw">ORDER BY</span> spj.time <span class="sql-kw">DESC</span>;</span>
             <span class="ln">&nbsp;</span>
             <table class="sql-table">
               <thead><tr><th>hostname</th><th>process</th><th>parent</th><th>dst_ip</th><th>sha256[:8]</th></tr></thead>
@@ -1073,7 +1073,7 @@
             </table>
             <span class="ln">&nbsp;</span>
             <span class="ln"><span class="cm">-- 1 hit sospechoso · powershell.exe → 185.243.x.x · WS-CONTABILIDAD-07</span></span>
-            <span class="ln"><span class="ok">🎯 IoC identificado · +300 pts · flag captured: </span><span class="term-flag">flag{HUNT_PS_WORD_DLOAD}</span><span class="cursor"></span></span>
+            <span class="ln"><span class="ok">🎯 IoC identificado · captura enviada como evidencia · </span><span class="term-flag">+350 pts</span><span class="cursor"></span></span>
           </div>
         </div>
       </div>
@@ -1085,7 +1085,7 @@
         <div class="section-head">
           <div class="eyebrow">5 NIVELES PROGRESIVOS + JEFE FINAL</div>
           <h2>De <span class="accent">desplegar</span> el agente a <span class="accent">cerrar</span> un ransomware activo.</h2>
-          <p>Cada misión está alineada al curso Sophos SCE (Sophos Certified Engineer · Endpoint). Avanzas en orden — no se puede saltar el siguiente nivel sin capturar la flag del anterior.</p>
+          <p>Cada misión está alineada al curso Sophos SCE (Sophos Certified Engineer · Endpoint). Avanzas en orden: cada misión se desbloquea al enviar la evidencia de la anterior, y el instructor la revisa en vivo.</p>
         </div>
         <div class="levels-grid">
           <div class="level-card" style="--level-color: var(--stage-1)">
@@ -1152,7 +1152,7 @@
             <div class="step-num">03</div>
             <div class="step-icon"><i data-lucide="zap"></i></div>
             <h3>Responde</h3>
-            <p>Aislar host, terminar proceso, eliminar archivo, rollback CryptoGuard. La flag se valida cuando el incidente está contenido y la evidencia preservada — no antes.</p>
+            <p>Aislar host, terminar proceso, eliminar archivo, rollback CryptoGuard. Subes capturas de pantalla como evidencia; los puntos se suman al instante y el instructor las aprueba o te pide corregir.</p>
           </div>
         </div>
       </div>
@@ -1212,11 +1212,11 @@
           <div class="feature-text">
             <div class="eyebrow accent">TELEMETRÍA EN VIVO</div>
             <h3>El radar nunca se apaga. Tu sala ve todo lo que ven los agentes.</h3>
-            <p>Tu instructor ve en su dashboard cada heartbeat, cada detección, cada flag capturada. Si te trabas, lo sabe antes que tú levantes la mano. La cohorte aprende junta — uno descubre el truco, otro lo replica y avanza.</p>
+            <p>Tu instructor ve en su panel cada evidencia que envías y el avance de toda la sala. Si te trabas, lo sabe antes que tú levantes la mano. La cohorte aprende junta — uno descubre el truco, otro lo replica y avanza.</p>
             <ul class="feature-checks">
-              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Realtime</strong> sin polling: detecciones aparecen en <1s.</span></li>
-              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Synchronized Security</strong>: heartbeat rojo aísla automáticamente.</span></li>
-              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>11 badges</strong>: HUNT_NINJA, ROOT_CAUSE_DETECTIVE, RANSOMWARE_SLAYER.</span></li>
+              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Cola de revisión</strong> del instructor con cada evidencia enviada.</span></li>
+              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Synchronized Security</strong>: con Sophos Firewall, un heartbeat rojo restringe al equipo automáticamente.</span></li>
+              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Ranking en vivo</strong> y badges como FIRST_BLOOD y RANSOMWARE_SLAYER.</span></li>
             </ul>
           </div>
           <div class="ft-visual">
@@ -1254,10 +1254,10 @@
           <div class="feature-text">
             <div class="eyebrow accent">EL BOSS</div>
             <h3>Ransomware-Phantom — un atacante en 4 estaciones.</h3>
-            <p>El último reto es un ransomware activo propagándose. Cuatro endpoints comprometidos en distintas fases: dos con CryptoGuard activado, uno con persistencia ya escrita, uno como C2 interno. Tienes 50 minutos para identificar la cadena, aislar los nodos, ejecutar rollback y reportar el SHA del binario raíz.</p>
+            <p>El último reto es un ransomware activo propagándose. Cuatro endpoints comprometidos en distintas fases: dos con CryptoGuard activado, uno con persistencia ya escrita, uno como C2 interno. Tienes 40 minutos para identificar la cadena, aislar los nodos, confirmar la restauración de CryptoGuard y reportar el SHA-256 del binario raíz.</p>
             <ul class="feature-checks">
               <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Aislar</strong> 4 endpoints en el orden correcto (el orden importa).</span></li>
-              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Rollback CryptoGuard</strong> recupera archivos cifrados.</span></li>
+              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>CryptoGuard</strong> restaura los archivos que alcanzó a cifrar.</span></li>
               <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Reporte ejecutivo</strong> con SHA, MITRE TTPs y root cause.</span></li>
             </ul>
           </div>
@@ -1267,7 +1267,7 @@
                 <i data-lucide="ghost" style="width:22px;height:22px"></i>
               </div>
               <div style="flex: 1;">
-                <div style="font-family: var(--font-mono); font-size: 0.66rem; color: #FF8090; letter-spacing: 0.12em;">BOSS · NIVEL 06 · 50 MIN</div>
+                <div style="font-family: var(--font-mono); font-size: 0.66rem; color: #FF8090; letter-spacing: 0.12em;">BOSS · NIVEL 06 · 40 MIN</div>
                 <div style="font-family: var(--font-display); font-weight: 600; color: var(--fg-1); margin: 4px 0;">Ransomware-Phantom · Caso activo</div>
                 <div style="font-family: var(--font-mono); font-size: 0.76rem; color: #FF8090; font-weight: 600;">1,000 pts · 4 hosts comprometidos</div>
               </div>
@@ -1278,7 +1278,7 @@
               <span style="color: var(--green);">[OK]</span> host aislado en 0.8s<br>
               <span style="color: var(--fg-3);">central&gt;</span> live-discover --query <span style="color: var(--warn);">sha=d8e4f701</span><br>
               <span style="color: var(--accent);">→ 3 hosts adicionales con el mismo SHA</span><br>
-              <span style="color: var(--green);">flag{PHANTOM_CONTAINED_<participant>}</span>
+              <span style="color: var(--green);">✓ evidencia + reporte enviados · +1,000 pts</span>
             </div>
           </div>
         </div>
@@ -1304,7 +1304,7 @@
           </div>
           <div style="padding: 18px 22px; background: var(--bg-2); border: 1px solid var(--border-subtle); border-radius: var(--r-md); display: flex; gap: 14px; align-items: center;">
             <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); width: 70px; flex-shrink: 0;">Mod. 3</span>
-            <span style="color: var(--fg-2); font-size: 0.9rem;">CryptoGuard & Ransomware · M03, M11</span>
+            <span style="color: var(--fg-2); font-size: 0.9rem;">CryptoGuard & Ransomware · M03, BOSS</span>
           </div>
           <div style="padding: 18px 22px; background: var(--bg-2); border: 1px solid var(--border-subtle); border-radius: var(--r-md); display: flex; gap: 14px; align-items: center;">
             <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); width: 70px; flex-shrink: 0;">Mod. 4</span>
@@ -1320,7 +1320,7 @@
           </div>
           <div style="padding: 18px 22px; background: var(--bg-2); border: 1px solid var(--border-subtle); border-radius: var(--r-md); display: flex; gap: 14px; align-items: center;">
             <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); width: 70px; flex-shrink: 0;">Mod. 7</span>
-            <span style="color: var(--fg-2); font-size: 0.9rem;">Live Response & Forense · M10</span>
+            <span style="color: var(--fg-2); font-size: 0.9rem;">Live Response & Forense · M10-M11</span>
           </div>
           <div style="padding: 18px 22px; background: var(--bg-2); border: 1px solid var(--border-subtle); border-radius: var(--r-md); display: flex; gap: 14px; align-items: center;">
             <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); width: 70px; flex-shrink: 0;">Mod. 8</span>
@@ -1335,13 +1335,13 @@
       <div class="cont-narrow">
         <div class="register-card">
           <div class="reg-pitch">
-            <div class="eyebrow accent">▸ ÚLTIMOS CUPOS · CALI · JULIO 2026</div>
+            <div class="eyebrow accent">▸ CUPOS DISPONIBLES</div>
             <h2>Reserva tu puesto en el <span class="accent">War Room</span>.</h2>
-            <p>El registro es gratuito para los inscritos al curso oficial Sophos SCE Endpoint en Cali. Si vienes por libre, contáctanos para coordinar acceso. <strong>Cupo máximo 40 cazadores</strong>.</p>
+            <p>El registro es gratuito para los inscritos al curso oficial Sophos SCE Endpoint. Si vienes por libre, contáctanos para coordinar acceso. <strong>Cupo máximo 40 cazadores</strong>.</p>
             <ul>
               <li><i data-lucide="users" style="width:18px;height:18px"></i> 40 cupos por jornada</li>
               <li><i data-lucide="laptop" style="width:18px;height:18px"></i> Trae laptop con acceso a Sophos Central (tenant del lab)</li>
-              <li><i data-lucide="award" style="width:18px;height:18px"></i> Certificado descargable + badges</li>
+              <li><i data-lucide="award" style="width:18px;height:18px"></i> Ranking en vivo + badges</li>
               <li><i data-lucide="lock" style="width:18px;height:18px"></i> Tus datos quedan en el dashboard del instructor</li>
             </ul>
           </div>
@@ -1379,11 +1379,11 @@
               <div id="epFormSuccess" style="display:none;padding:14px 16px;margin-bottom:12px;background:rgba(74,222,128,0.12);border:1px solid #4ADE80;border-radius:10px;color:#4ADE80;font-size:.88rem;line-height:1.5"></div>
               <button id="epSubmitBtn" type="submit" class="btn btn-primary form-submit">
                 <i data-lucide="crosshair" style="width:16px;height:16px"></i>
-                <span id="epSubmitLabel">Reservar cupo · Q3 2026</span>
+                <span id="epSubmitLabel">Iniciar caza</span>
               </button>
               <div class="form-foot">
                 <i data-lucide="shield" style="width:12px;height:12px"></i>
-                Endpoint SCE estará disponible en Q3 2026 — te avisaremos por correo
+                Si ya te registraste, usa el mismo correo para retomar tu sesión
               </div>
             </form>
             <script>
@@ -1396,7 +1396,7 @@
               errorBox.style.display = 'none';
               okBox.style.display = 'none';
               btn.disabled  = true;
-              label.textContent = 'Guardando...';
+              label.textContent = 'Registrando...';
 
               const payload = {
                 lab: 'endpoint',
@@ -1407,20 +1407,39 @@
                 city:    document.getElementById('ep_city').value
               };
 
-              // El lab Endpoint todavía no tiene backend propio. Capturamos el interés
-              // en localStorage como respaldo y mostramos confirmación. Cuando el lab
-              // esté listo, este form pasará a /api/endpoint/register.
               try {
-                const leads = JSON.parse(localStorage.getItem('endpoint_leads') || '[]');
-                leads.push({ ...payload, at: new Date().toISOString() });
-                localStorage.setItem('endpoint_leads', JSON.stringify(leads));
-              } catch(_) {}
-
-              okBox.innerHTML = '✓ <strong>¡Cupo reservado!</strong> Te escribiremos a <strong>' +
-                payload.email.replace(/[<>]/g,'') +
-                '</strong> en cuanto el lab Endpoint esté listo (Q3 2026). Mientras tanto, prueba el <a href="/Firewall" style="color:#B0E53C;text-decoration:underline">Firewall CTF</a> que ya está activo.';
-              okBox.style.display = 'block';
-              label.textContent = '✓ Reservado';
+                const regRes = await fetch('/api/endpoint/register', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  credentials: 'include',
+                  body: JSON.stringify(payload)
+                });
+                const regData = await regRes.json();
+                if (!regRes.ok || !regData.ok) {
+                  throw new Error(regData.error === 'cohort_unavailable'
+                    ? 'El laboratorio no está abierto en este momento. Consulta a tu instructor.'
+                    : (regData.error || 'No se pudo registrar'));
+                }
+                label.textContent = 'Iniciando caza...';
+                await fetch('/api/endpoint/start', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  credentials: 'include',
+                  body: JSON.stringify({ participant_id: regData.participant_id })
+                });
+                try {
+                  localStorage.setItem('ep_pid', regData.participant_id);
+                  localStorage.setItem('ep_code', regData.participant_code);
+                } catch(_) {}
+                okBox.innerHTML = '✓ ' + (regData.resumed ? 'Sesión retomada.' : 'Registro listo.') + ' Entrando al tablero de misiones...';
+                okBox.style.display = 'block';
+                window.location.href = '/Endpoint/board.html?code=' + encodeURIComponent(regData.participant_code);
+              } catch (err) {
+                errorBox.textContent = '⚠ ' + (err.message || 'Error de red. Verifica tu conexión e intenta de nuevo.');
+                errorBox.style.display = 'block';
+                btn.disabled = false;
+                label.textContent = 'Iniciar caza';
+              }
             });
             </script>
           </div>
@@ -1437,34 +1456,30 @@
               <div class="brand-mark">dp</div>
               <div class="brand-text">
                 <div class="brand-wm">labsdomo<span class="slash">/</span>Endpoint</div>
-                <div class="brand-tag">SCE · Threat Hunt · Cali</div>
+                <div class="brand-tag">SCE · Threat Hunt</div>
               </div>
             </div>
-            <p>Laboratorios prácticos de ciberseguridad para los cursos certificados de Sophos en Latinoamérica. Una iniciativa de <strong style="color: var(--fg-1);">Domotes</strong>, mayorista de tecnología.</p>
+            <p>Laboratorios prácticos de ciberseguridad para los cursos certificados de Sophos en Latinoamérica. Una iniciativa de <strong style="color: var(--fg-1);">Domotes</strong>, Sophos Platinum Partner y centro de formación autorizado (ATC).</p>
           </div>
           <div class="footer-col">
             <h4>Labs</h4>
             <a href="/Firewall">Firewall CTF</a>
             <a href="/Endpoint">Endpoint SCE</a>
-            <a href="/MDR">MDR Operator</a>
-            <a href="/XDR">XDR Threat Hunter</a>
           </div>
           <div class="footer-col">
             <h4>Recursos</h4>
             <a href="#niveles">Niveles</a>
             <a href="#como-funciona">Cómo funciona</a>
             <a href="#curso">Curso SCE</a>
-            <a href="#">FAQ</a>
           </div>
           <div class="footer-col">
             <h4>Contacto</h4>
             <a href="mailto:labs@domotes.com">labs@domotes.com</a>
-            <a href="#">+57 (2) 555-0000</a>
             <a href="#">Cali · Colombia</a>
           </div>
         </div>
         <div class="footer-bottom">
-          <span>© 2026 Domotes · Mayorista de tecnología. Sophos es marca registrada de Sophos Ltd.</span>
+          <span>© 2026 Domotes. Sophos es marca registrada de Sophos Ltd.</span>
           <span>Construido con propósito en Cali</span>
         </div>
       </div>
