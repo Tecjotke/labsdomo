@@ -249,6 +249,18 @@
     .container { padding: 0 16px; }
     .missions { grid-template-columns: 1fr; }
   }
+
+  /* Certificado */
+  .cert-banner{display:none;align-items:center;gap:18px;flex-wrap:wrap;padding:18px 20px;margin-bottom:22px;border-radius:14px;
+    background:linear-gradient(120deg,rgba(176,229,60,.14),rgba(0,181,184,.12));border:1px solid rgba(176,229,60,.5)}
+  .cert-banner.show{display:flex}
+  .cert-banner .ic{font-size:2rem;line-height:1}
+  .cert-banner .tx{flex:1;min-width:220px}
+  .cert-banner h3{margin:0 0 4px;font-family:var(--font-display);font-size:1.1rem}
+  .cert-banner p{margin:0;color:var(--fg-2);font-size:.86rem}
+  .cert-banner a{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:9px;font-weight:600;font-size:.88rem;text-decoration:none}
+  .cert-banner a.main{background:var(--accent);color:var(--bg-0)}
+  .cert-banner a.li{background:#0A66C2;color:#fff}
 </style>
 </head>
 <body>
@@ -281,6 +293,12 @@
       <button onclick="document.getElementById('welcomeBanner').style.display='none'" style="background:transparent;border:1px solid var(--border-default);color:var(--fg-2);padding:6px 10px;border-radius:8px;cursor:pointer;font-size:.78rem">Ocultar</button>
     </div>
 
+    <div class="cert-banner" id="certBanner">
+      <div class="ic">🎓</div>
+      <div class="tx"><h3>¡Terminaste el laboratorio! Tu certificado está listo.</h3>
+        <p>Descárgalo en PDF y agrégalo a LinkedIn como certificación. ID <strong id="certId">—</strong></p></div>
+      <a class="main" id="certLink" href="#" target="_blank" rel="noopener">Ver certificado y descargar PDF</a>
+    </div>
     <h2 class="section-title">Misiones</h2>
     <p class="section-sub">Completa cada reto, sube screenshots como evidencia y desbloquea el siguiente nivel.</p>
 
@@ -447,6 +465,17 @@ async function loadChallenges() {
   } catch (e) { console.error('loadChallenges', e); }
 }
 
+
+function renderCertificate(p) {
+  const box = document.getElementById('certBanner');
+  if (!box) return;
+  if (p.status !== 'finished' || !p.certificate_id) { box.classList.remove('show'); return; }
+  const url = location.origin + '/certificado/' + p.certificate_id;
+  document.getElementById('certLink').href = '/certificado/' + p.certificate_id;
+  document.getElementById('certId').textContent = p.certificate_id;
+  box.classList.add('show');
+}
+
 async function loadMe() {
   try {
     const url = STATE.participantId
@@ -457,6 +486,7 @@ async function loadMe() {
     const data = await res.json();
     if (!data.ok) return false;
     const p = data.participant;
+    renderCertificate(p);
     STATE.participantId = p.id;
     STATE.participantCode = p.code;
     STATE.cohort = p.cohort;
@@ -475,7 +505,7 @@ async function loadMe() {
     STATE.hintsUsed = {};
     (data.hints_used || []).forEach(h => { STATE.hintsUsed[h.challenge_id] = h; });
 
-    document.getElementById('sCompleted').textContent = (data.completions?.length || 0) + ' / 12';
+    document.getElementById('sCompleted').textContent = (data.completions?.length || 0) + ' / ' + (STATE.challenges.length || 12);
     document.getElementById('sHints').textContent = data.hints_used?.length || 0;
     return true;
   } catch (e) { console.error('loadMe', e); return false; }

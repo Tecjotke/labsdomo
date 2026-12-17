@@ -9,6 +9,11 @@
   ],
   "routes": [
     { "src": "/api/(.*)",             "dest": "/api/index.js" },
+    { "src": "/sce/instructor/?",     "dest": "/public/sce/instructor.html" },
+    { "src": "/endpoint/instructor/?", "dest": "/public/Endpoint/instructor.html" },
+    { "src": "/firewall/instructor/?", "dest": "/public/Firewall/instructor.html" },
+    { "src": "/certificado/?",        "dest": "/public/certificado/index.html" },
+    { "src": "/certificado/(.*)",     "dest": "/public/certificado/index.html" },
     { "src": "/admin/admin\\.css",    "dest": "/admin/admin.css" },
     { "src": "/admin/admin\\.js",     "dest": "/admin/admin.js" },
     { "src": "/admin",                "dest": "/admin/index.html" },

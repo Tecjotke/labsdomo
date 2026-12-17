@@ -12,6 +12,8 @@ const cookieParser = require('cookie-parser');
 const { createClient } = require('@supabase/supabase-js');
 const fwRouter = require('./api/firewall/router');
 const epRouter = require('./api/endpoint/router');
+const scRouter = require('./api/sce/router');
+const certRouter = require('./api/certificates/router');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -42,6 +44,16 @@ app.use('/api/firewall', fwRouter);
 
 // Endpoint CTF module (Sophos SCE) — todos los endpoints /api/endpoint/*
 app.use('/api/endpoint', epRouter);
+
+// Lab SCE (misma plantilla que Endpoint) — /api/sce/*
+app.use('/api/sce', scRouter);
+
+// Certificados públicos — /api/certificate/:id
+app.use('/api/certificate', certRouter);
+
+// Páginas con rutas limpias (en Vercel las resuelve vercel.json)
+app.get(['/certificado', '/certificado/*'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'certificado', 'index.html')));
+app.get('/sce/instructor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'sce', 'instructor.html')));
 
 // Servir archivos estáticos - ajustado para Vercel
 if (process.env.NODE_ENV !== 'production') {

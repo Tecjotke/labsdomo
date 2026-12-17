@@ -265,7 +265,8 @@ router.get('/me', async (req, res) => {
         total_score: p.total_score,
         current_level: p.current_level,
         lab_started_at: p.lab_started_at,
-        lab_finished_at: p.lab_finished_at
+        lab_finished_at: p.lab_finished_at,
+        certificate_id: p.certificate_id || null
       },
       completions: completions || [],
       hints_used: hints || [],
@@ -964,6 +965,10 @@ router.post('/instructor/evidence/:id/reject', requireAdmin, async (req, res) =>
     if (getErr) throw getErr;
     if (!ev) return res.status(404).json({ ok: false, error: 'not_found' });
 
+    // ¿Era la misión final? Entonces el lab vuelve a quedar en curso (el certificado se revoca por trigger)
+    const { data: chRow } = await supabase.from('fw_challenges').select('is_final').eq('id', ev.challenge_id).maybeSingle();
+    const rejectedFinal = !!(chRow && chRow.is_final);
+
     // Delete linked completion to revoke points
     await supabase
       .from('fw_completions')
@@ -1000,7 +1005,10 @@ router.post('/instructor/evidence/:id/reject', requireAdmin, async (req, res) =>
 
     await supabase
       .from('fw_participants')
-      .update({ total_score: totalScore, current_level: lvl, last_activity_at: new Date().toISOString() })
+      .update(Object.assign(
+        { total_score: totalScore, current_level: lvl, last_activity_at: new Date().toISOString() },
+        rejectedFinal ? { status: 'active', lab_finished_at: null } : {}
+      ))
       .eq('id', ev.participant_id);
 
     res.json({ ok: true, evidence: data, new_total_score: totalScore });
