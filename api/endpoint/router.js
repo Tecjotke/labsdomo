@@ -827,4 +827,28 @@ router.post('/instructor/evidence/:id/reject', requireAdmin, async (req, res) =>
   }
 });
 
+// POST /api/endpoint/instructor/participants/:id/status  [admin]
+// body: { status: 'active' | 'abandoned' }  — retira o reincorpora a un participante en el ranking
+router.post('/instructor/participants/:id/status', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body || {};
+    if (!['active', 'abandoned'].includes(status)) {
+      return res.status(400).json({ ok: false, error: 'invalid_status' });
+    }
+    const { data, error } = await supabase
+      .from('ep_participants')
+      .update({ status })
+      .eq('id', id)
+      .select('id, participant_code, status')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ ok: false, error: 'not_found' });
+    res.json({ ok: true, participant: data });
+  } catch (e) {
+    console.error('[EP] participant status error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 module.exports = router;

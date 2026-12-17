@@ -839,6 +839,15 @@
       transition-duration: 0.001ms !important;
     }
   }
+
+  /* Co-marca Domotes + Sophos */
+  .brand-mark.logo { background: none !important; box-shadow: none !important; }
+  .brand-mark.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .presented-by.cobrand { flex-wrap: wrap; row-gap: 12px; }
+  .presented-by .pb-mark { width: 40px; height: 40px; object-fit: contain; flex-shrink: 0; }
+  .presented-by .pb-sep { width: 1px; height: 34px; background: rgba(255,255,255,0.18); margin: 0 2px; }
+  .presented-by .pb-sophos { height: 15px; width: auto; display: block; }
+  @media (max-width: 720px) { .presented-by .pb-sep { display: none; } .presented-by .pb-sophos { flex-basis: 100%; object-fit: contain; object-position: left; height: 16px; } }
 </style>
 </head>
 <body>
@@ -848,7 +857,7 @@
     <!-- Topbar -->
     <header class="topbar">
       <a href="#" class="brand" style="text-decoration:none;color:inherit;">
-        <div class="brand-mark">dp</div>
+        <div class="brand-mark logo"><img src="/assets/brand/domotes-dp.png" alt="Domotes"></div>
         <div class="brand-text">
           <div class="brand-wm">labsdomo<span class="slash">/</span>Firewall</div>
           <div class="brand-tag">CTF · Sophos ATC · Cali</div>
@@ -910,12 +919,14 @@
                 Cómo funciona
               </a>
             </div>
-            <div class="presented-by">
-              <div class="pb-logo">dp</div>
+            <div class="presented-by cobrand">
+              <img class="pb-mark" src="/assets/brand/domotes-dp.png" alt="Domotes">
               <div class="pb-text">
                 <div class="eyebrow">Presentado por</div>
                 <div class="pb-name">Domotes · Mayorista de tecnología</div>
               </div>
+              <span class="pb-sep" aria-hidden="true"></span>
+              <img class="pb-sophos" src="/assets/brand/sophos-xgs-one-line-white.png" alt="Sophos Firewall XGS">
             </div>
           </div>
 
@@ -1345,7 +1356,7 @@
         <div class="footer-grid">
           <div class="footer-brand">
             <div class="brand">
-              <div class="brand-mark">dp</div>
+              <div class="brand-mark logo"><img src="/assets/brand/domotes-dp.png" alt="Domotes"></div>
               <div class="brand-text">
                 <div class="brand-wm">labsdomo<span class="slash">/</span>Firewall</div>
                 <div class="brand-tag">CTF · Sophos ATC · Cali</div>

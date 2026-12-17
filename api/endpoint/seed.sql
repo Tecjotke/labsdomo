@@ -12,9 +12,9 @@ values
 -- ── Nivel 1 · Despliegue y onboarding (300) ─────────────────────────────
 ('M01','01',1,'Despliegue y onboarding',1,
  'Despliega el agente y confirma que protege','download-cloud','stage-1',
- 'Instala Sophos Endpoint en tu VM Windows del lab desde el tenant de Sophos Central y comprueba que el agente reporta sano y detecta una amenaza de prueba.',
- '["En Sophos Central, ve a Devices > Installers y descarga el instalador de Windows","Instala el agente en tu VM WIN-LAB y espera a que aparezca en Devices > Computers","Verifica que el equipo reporta estado de salud verde y los servicios en ejecución","Descarga el archivo de prueba EICAR (eicar.org) y confirma la detección","Captura: el equipo en Devices con salud verde + el evento EICAR en Logs & Reports > Events"]'::jsonb,
- 'Si el equipo no aparece en Central, revisa que la VM tenga salida a internet por 443 y la hora sincronizada. EICAR es un archivo de prueba inofensivo: la detección aparece en segundos.',
+ 'Instala Sophos Endpoint en tu VM Windows del lab desde el tenant de Sophos Fusion y comprueba que el agente reporta sano y detecta una amenaza de prueba.',
+ '["En Sophos Fusion, ve a Devices > Installers y descarga el instalador de Windows","Instala el agente en tu VM WIN-LAB y espera a que aparezca en Devices > Computers","Verifica que el equipo reporta estado de salud verde y los servicios en ejecución","Descarga el archivo de prueba EICAR (eicar.org) y confirma la detección","Captura: el equipo en Devices con salud verde + el evento EICAR en Logs & Reports > Events"]'::jsonb,
+ 'Si el equipo no aparece en Fusion, revisa que la VM tenga salida a internet por 443 y la hora sincronizada. EICAR es un archivo de prueba inofensivo: la detección aparece en segundos.',
  20,'SCE Endpoint · Mod. 1','Evidencia: 2 capturas',150,0,15,null,false,true),
 
 ('M02','02',1,'Despliegue y onboarding',2,
@@ -64,9 +64,9 @@ values
 -- ── Nivel 4 · Caza activa y hunting (700) ───────────────────────────────
 ('M08','08',4,'Caza activa y hunting',1,
  'Aislamiento del host comprometido','heart-pulse','stage-4',
- 'Contén el equipo comprometido sin perder la capacidad de investigarlo: aíslalo desde Central, valida que sigue gestionable y prepárate para liberarlo.',
- '["Desde la ficha del equipo en Central, ejecuta el aislamiento (Isolate)","Desde la VM, comprueba que no hay navegación ni acceso a recursos de red","Confirma que el equipo sigue reportando a Sophos Central","Si tu lab tiene Sophos Firewall, muestra el estado de Security Heartbeat del equipo","Captura: el equipo marcado como aislado en Central + la prueba de conectividad fallida desde la VM"]'::jsonb,
- 'El aislamiento deja abierta solo la comunicación con Sophos Central. No liberes el equipo todavía: lo necesitas aislado para M10.',
+ 'Contén el equipo comprometido sin perder la capacidad de investigarlo: aíslalo desde Fusion, valida que sigue gestionable y prepárate para liberarlo.',
+ '["Desde la ficha del equipo en Fusion, ejecuta el aislamiento (Isolate)","Desde la VM, comprueba que no hay navegación ni acceso a recursos de red","Confirma que el equipo sigue reportando a Sophos Fusion","Si tu lab tiene Sophos Firewall, muestra el estado de Security Heartbeat del equipo","Captura: el equipo marcado como aislado en Fusion + la prueba de conectividad fallida desde la VM"]'::jsonb,
+ 'El aislamiento deja abierta solo la comunicación con Sophos Fusion. No liberes el equipo todavía: lo necesitas aislado para M10.',
  35,'SCE Endpoint · Mod. 6','Evidencia: 2 capturas',350,0,20,'M07',false,true),
 
 ('M09','09',4,'Caza activa y hunting',2,
