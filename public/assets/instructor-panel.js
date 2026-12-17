@@ -72,9 +72,9 @@
   .kh-title{font-family:var(--font-display);font-weight:700;font-size:clamp(1.4rem,2.6vw,2.6rem);letter-spacing:-.5px}
   .kh-title small{display:block;font-size:.4em;font-weight:500;color:var(--fg-2);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
   .kh-brand{display:flex;align-items:center;gap:16px}
-  .kh-brand img.dp{height:44px;width:44px;object-fit:contain}
+  .kh-brand img.dp{height:72px;width:auto;object-fit:contain}
   .kh-brand img.so{height:22px;width:auto}
-  .kh-brand .sep{width:1px;height:32px;background:rgba(255,255,255,.2)}
+  .kh-brand .sep{width:1px;height:44px;background:rgba(255,255,255,.2)}
   .kh-controls{position:relative;display:flex;gap:8px}
   .kh-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;padding:8px 14px;border-radius:10px;cursor:pointer;font-size:.82rem;display:inline-flex;align-items:center;gap:6px;font-weight:600}
   .kh-btn:hover{background:rgba(255,255,255,.16)}
@@ -152,7 +152,7 @@
       <div class="kh-head">
         <div class="kh-title"><small>${esc(CFG.lab)} CTF · Ranking en vivo</small>¿Quién lidera la caza?</div>
         <div class="kh-brand">
-          <img class="dp" src="/assets/brand/domotes-dp.png" alt="Domotes">
+          <img class="dp" src="/assets/brand/domotes-logo.png" alt="Domotes · Mayorista de tecnología">
           <span class="sep"></span>
           <img class="so" src="${esc(CFG.sophosLogo || '')}" alt="Sophos">
         </div>

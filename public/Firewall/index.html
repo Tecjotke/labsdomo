@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>labsdomo/Firewall · Caza la bandera · CTF Sophos ATC Cali 2026</title>
+<title>labsdomo/Firewall · Caza la bandera · CTF Sophos ATC</title>
 <meta name="description" content="Laboratorio gamificado tipo Capture The Flag para el curso oficial Sophos ATC Firewall. 12 misiones prácticas, 5 niveles + BOSS, leaderboard en vivo.">
 <meta name="keywords" content="ciberseguridad, informática, educación, formación técnica, capacitación, Sophos Firewall, network security, laboratorio práctico, training, IT education, certificación, Capture The Flag, CTF educativo">
 <meta name="classification" content="Education, Information Technology">
@@ -845,9 +845,11 @@
   .brand-mark.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .presented-by.cobrand { flex-wrap: wrap; row-gap: 12px; }
   .presented-by .pb-mark { width: 40px; height: 40px; object-fit: contain; flex-shrink: 0; }
-  .presented-by .pb-sep { width: 1px; height: 34px; background: rgba(255,255,255,0.18); margin: 0 2px; }
-  .presented-by .pb-sophos { height: 15px; width: auto; display: block; }
-  @media (max-width: 720px) { .presented-by .pb-sep { display: none; } .presented-by .pb-sophos { flex-basis: 100%; object-fit: contain; object-position: left; height: 16px; } }
+  .presented-by .pb-sep { width: 1px; height: 56px; background: rgba(255,255,255,0.18); margin: 0 10px; }
+  .presented-by .pb-eyebrow { flex-basis: 100%; margin-bottom: -2px; }
+  .presented-by .pb-full { height: 100px; width: auto; display: block; }
+  .presented-by .pb-sophos { height: 16px; width: auto; display: block; }
+  @media (max-width: 720px) { .presented-by .pb-sep { display: none; } .presented-by .pb-sophos { height: 14px; } .presented-by .pb-full { height: 84px; } }
 </style>
 </head>
 <body>
@@ -860,7 +862,7 @@
         <div class="brand-mark logo"><img src="/assets/brand/domotes-dp.png" alt="Domotes"></div>
         <div class="brand-text">
           <div class="brand-wm">labsdomo<span class="slash">/</span>Firewall</div>
-          <div class="brand-tag">CTF · Sophos ATC · Cali</div>
+          <div class="brand-tag">CTF · Sophos ATC</div>
         </div>
       </a>
       <div class="nav-spacer"></div>
@@ -880,7 +882,7 @@
           <div>
             <div class="eyebrow accent">
               <i data-lucide="flag" style="width:14px;height:14px"></i>
-              ATC FIREWALL · CALI · JUNIO 2026
+              ATC FIREWALL
             </div>
             <h1>
               Caza la <span class="accent-word">bandera</span>.
@@ -920,11 +922,8 @@
               </a>
             </div>
             <div class="presented-by cobrand">
-              <img class="pb-mark" src="/assets/brand/domotes-dp.png" alt="Domotes">
-              <div class="pb-text">
-                <div class="eyebrow">Presentado por</div>
-                <div class="pb-name">Domotes · Mayorista de tecnología</div>
-              </div>
+              <div class="eyebrow pb-eyebrow">Presentado por</div>
+              <img class="pb-full" src="/assets/brand/domotes-logo.png" alt="Domotes · Mayorista de tecnología">
               <span class="pb-sep" aria-hidden="true"></span>
               <img class="pb-sophos" src="/assets/brand/sophos-xgs-one-line-white.png" alt="Sophos Firewall XGS">
             </div>
@@ -978,16 +977,16 @@
           </div>
           <div class="term-body">
             <span class="ln"><span class="cm"># Validar tráfico permitido desde LAN</span></span>
-            <span class="ln"><span class="pr">admin@CALI-EDGE-01:~$</span> curl -I http://neverssl.com</span>
+            <span class="ln"><span class="pr">admin@FW-EDGE-01:~$</span> curl -I http://neverssl.com</span>
             <span class="ln"><span class="vl">HTTP/1.1 200 OK</span></span>
             <span class="ln"><span class="vl">Date: Tue, 15 May 2026 14:22:08 GMT</span></span>
             <span class="ln">&nbsp;</span>
             <span class="ln"><span class="cm"># Validar bloqueo SSH saliente</span></span>
-            <span class="ln"><span class="pr">admin@CALI-EDGE-01:~$</span> ssh -o ConnectTimeout=5 test@example.com</span>
+            <span class="ln"><span class="pr">admin@FW-EDGE-01:~$</span> ssh -o ConnectTimeout=5 test@example.com</span>
             <span class="ln"><span class="er">ssh: connect to host example.com port 22: Connection timed out</span></span>
             <span class="ln">&nbsp;</span>
             <span class="ln"><span class="cm"># Leer flag del log de tráfico</span></span>
-            <span class="ln"><span class="pr">admin@CALI-EDGE-01:~$</span> system logs query --rule WEB-CORP --last 1</span>
+            <span class="ln"><span class="pr">admin@FW-EDGE-01:~$</span> system logs query --rule WEB-CORP --last 1</span>
             <span class="ln"><span class="vl">[OK]</span> <span class="key">rule</span>=<span class="ok">WEB-CORP-ALLOW</span> <span class="key">action</span>=<span class="ok">ACCEPT</span> <span class="key">bytes</span>=1247</span>
             <span class="ln"><span class="key">flag</span>=<span class="term-flag">flag{LAN_TRAFFIC_OK}</span></span>
             <span class="ln">&nbsp;</span>
@@ -1039,7 +1038,7 @@
           <div class="level-card" style="--level-color: var(--stage-boss)">
             <div class="lvl-icon"><i data-lucide="crown"></i></div>
             <div class="lvl-num">JEFE FINAL</div>
-            <div class="lvl-title">Operación Cali</div>
+            <div class="lvl-title">Operación Blackout</div>
             <div class="lvl-meta">1 reto · <span class="pts">1,000 pts</span></div>
           </div>
         </div>
@@ -1133,7 +1132,7 @@
             <p>Todos los registros se sincronizan al instante. El instructor ve el avance de la sala en su dashboard; tú ves tu posición en el ranking de la cohorte. <strong>First Blood</strong> da +25%, <strong>No Hints</strong> +15%, <strong>Speed Bonus</strong> +10%.</p>
             <ul class="feature-checks">
               <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Realtime</strong> sin polling: cada flag válida actualiza el board en menos de 1s.</span></li>
-              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Anonimización opcional</strong>: si prefieres aparecer como <code>SFW-CALI-0042</code>, lo respetamos.</span></li>
+              <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Anonimización opcional</strong>: si prefieres aparecer como <code>SFW-0042</code>, lo respetamos.</span></li>
               <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span><strong>Badges</strong>: 11 logros desbloqueables — PERFECTIONIST, NAT_NINJA, MASTER_OF_FIREWALL.</span></li>
             </ul>
           </div>
@@ -1143,11 +1142,11 @@
                 <tr><th>#</th><th>Participante</th><th>Tiempo</th><th>Pts</th></tr>
               </thead>
               <tbody>
-                <tr><td class="rank">01</td><td>María García · Bogotá</td><td>01:42:11</td><td class="pts">2,850</td></tr>
-                <tr class="me"><td class="rank">02</td><td>Tú · Cali</td><td>01:55:38</td><td class="pts">2,720</td></tr>
-                <tr><td class="rank">03</td><td>Diego Vélez · Cali</td><td>02:08:02</td><td class="pts">2,640</td></tr>
-                <tr><td class="rank">04</td><td>Laura Quintero · Medellín</td><td>02:14:37</td><td class="pts">2,580</td></tr>
-                <tr><td class="rank">05</td><td>Carlos Restrepo · Cali</td><td>02:22:09</td><td class="pts">2,510</td></tr>
+                <tr><td class="rank">01</td><td>María García</td><td>01:42:11</td><td class="pts">2,850</td></tr>
+                <tr class="me"><td class="rank">02</td><td>Tú</td><td>01:55:38</td><td class="pts">2,720</td></tr>
+                <tr><td class="rank">03</td><td>Diego Vélez</td><td>02:08:02</td><td class="pts">2,640</td></tr>
+                <tr><td class="rank">04</td><td>Laura Quintero</td><td>02:14:37</td><td class="pts">2,580</td></tr>
+                <tr><td class="rank">05</td><td>Carlos Restrepo</td><td>02:22:09</td><td class="pts">2,510</td></tr>
               </tbody>
             </table>
           </div>
@@ -1156,7 +1155,7 @@
         <div class="feature-row">
           <div class="feature-text">
             <div class="eyebrow accent">EL BOSS</div>
-            <h3>Operación Cali — un incidente combinado de 45 minutos.</h3>
+            <h3>Operación Blackout — un incidente combinado de 45 minutos.</h3>
             <p>Endpoint con heartbeat rojo, DNS tunneling activo, login VPN no autorizado desde Europa del Este. Tienes 45 minutos para aislar, contener, recolectar evidencia. La flag final está codificada en Base32 dentro del payload DNS y es <strong>única para tu código de participante</strong> — no se puede compartir.</p>
             <ul class="feature-checks">
               <li><i data-lucide="check-circle-2" style="width:18px;height:18px"></i><span>Aislar host vía <strong>Security Heartbeat</strong> o regla manual TOP priority.</span></li>
@@ -1169,7 +1168,7 @@
               <div class="ft-icon"><i data-lucide="crown"></i></div>
               <div class="ft-body">
                 <div class="ft-meta" style="color: #FF8090;">BOSS · NIVEL 06 · 45 MIN</div>
-                <div class="ft-title">Operación Cali · Incidente activo</div>
+                <div class="ft-title">Operación Blackout · Incidente activo</div>
                 <div class="ft-pts" style="color: #FF8090;">1,000 pts · única por participante</div>
               </div>
               <span class="ft-status" style="color:#FF8090; background:rgba(255,90,110,0.12); border-color:rgba(255,90,110,0.4);">BOSS</span>
@@ -1235,9 +1234,9 @@
       <div class="cont-narrow">
         <div class="register-card">
           <div class="reg-pitch">
-            <div class="eyebrow accent">▸ ÚLTIMOS CUPOS · CALI · JUNIO 2026</div>
+            <div class="eyebrow accent">▸ CUPOS DISPONIBLES</div>
             <h2>Reserva tu puesto. <br><span class="accent">Empieza cuando llegues</span> a la sala.</h2>
-            <p>El registro es gratuito para los inscritos al curso oficial Sophos ATC Firewall en Cali. Si vienes por libre, contáctanos para coordinar acceso. <strong>Cupo máximo 40 participantes</strong>.</p>
+            <p>El registro es gratuito para los inscritos al curso oficial Sophos ATC Firewall. Si vienes por libre, contáctanos para coordinar acceso. <strong>Cupo máximo 40 participantes</strong>.</p>
             <ul>
               <li><i data-lucide="users" style="width:18px;height:18px"></i> 40 cupos por jornada</li>
               <li><i data-lucide="laptop" style="width:18px;height:18px"></i> Trae tu laptop con VM Sophos Firewall lista</li>
@@ -1359,7 +1358,7 @@
               <div class="brand-mark logo"><img src="/assets/brand/domotes-dp.png" alt="Domotes"></div>
               <div class="brand-text">
                 <div class="brand-wm">labsdomo<span class="slash">/</span>Firewall</div>
-                <div class="brand-tag">CTF · Sophos ATC · Cali</div>
+                <div class="brand-tag">CTF · Sophos ATC</div>
               </div>
             </div>
             <p>Laboratorios prácticos de ciberseguridad para los cursos certificados de Sophos en Latinoamérica. Una iniciativa de <strong style="color: var(--fg-1);">Domotes</strong>, mayorista de tecnología.</p>
@@ -1382,12 +1381,12 @@
             <h4>Contacto</h4>
             <a href="mailto:labs@domotes.com">labs@domotes.com</a>
             <a href="#">+57 (2) 555-0000</a>
-            <a href="#">Cali · Colombia</a>
+            <a href="#">Colombia</a>
           </div>
         </div>
         <div class="footer-bottom">
           <span>© 2026 Domotes · Mayorista de tecnología. Sophos es marca registrada de Sophos Ltd.</span>
-          <span>Construido por jose David Almanza</span>
+          <span>Construido por José David Almanza</span>
         </div>
       </div>
     </footer>
