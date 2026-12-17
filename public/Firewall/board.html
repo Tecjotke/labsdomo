@@ -261,6 +261,19 @@
   .cert-banner a{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:9px;font-weight:600;font-size:.88rem;text-decoration:none}
   .cert-banner a.main{background:var(--accent);color:var(--bg-0)}
   .cert-banner a.li{background:#0A66C2;color:#fff}
+
+  /* Límite de tiempo */
+  .pill.timer.low { color: var(--warn, #F5B83D); border-color: var(--warn, #F5B83D); }
+  .pill.timer.out { color: var(--danger, #FF5A6E); border-color: var(--danger, #FF5A6E); }
+  .lock-banner{display:none;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 20px;margin-bottom:22px;border-radius:14px;
+    background:rgba(255,90,110,.10);border:1px solid rgba(255,90,110,.55)}
+  .lock-banner.show{display:flex}
+  .lock-banner .ic{font-size:1.8rem;line-height:1}
+  .lock-banner h3{margin:0 0 4px;font-family:var(--font-display);font-size:1.05rem}
+  .lock-banner p{margin:0;color:var(--fg-2);font-size:.86rem}
+  body.lab-locked .dropzone, body.lab-locked #submitEvidenceBtn { display: none !important; }
+  .locked-note{display:none;padding:14px;border-radius:10px;background:rgba(255,90,110,.08);border:1px solid rgba(255,90,110,.4);color:var(--fg-2);font-size:.86rem;margin-top:10px}
+  body.lab-locked .locked-note{display:block}
 </style>
 </head>
 <body>
@@ -293,6 +306,10 @@
       <button onclick="document.getElementById('welcomeBanner').style.display='none'" style="background:transparent;border:1px solid var(--border-default);color:var(--fg-2);padding:6px 10px;border-radius:8px;cursor:pointer;font-size:.78rem">Ocultar</button>
     </div>
 
+    <div class="lock-banner" id="lockBanner">
+      <div class="ic">⏱️</div>
+      <div><h3>Laboratorio finalizado</h3><p id="lockWhy">—</p></div>
+    </div>
     <div class="cert-banner" id="certBanner">
       <div class="ic">🎓</div>
       <div class="tx"><h3>¡Terminaste el laboratorio! Tu certificado está listo.</h3>
@@ -377,6 +394,7 @@
         </div>
         <div class="upload-preview" id="uploadPreview"></div>
         <textarea class="notes-area" id="notesInput" placeholder="Opcional: notas para el instructor (qué hiciste, comandos usados, etc)"></textarea>
+        <div class="locked-note">⏱️ El laboratorio está finalizado: ya no se pueden enviar evidencias.</div>
         <button id="submitEvidenceBtn" class="submit-evidence-btn" onclick="submitEvidence()" disabled>
           <i data-lucide="send" style="width:18px;height:18px"></i>
           Enviar evidencia
@@ -476,6 +494,24 @@ function renderCertificate(p) {
   box.classList.add('show');
 }
 
+
+function applyTimeState(p) {
+  STATE.status = p.status;
+  STATE.deadline = p.deadline_at ? new Date(p.deadline_at) : null;
+  STATE.timeLimit = p.time_limit_minutes || 0;
+  const locked = p.status === 'stopped' || (STATE.deadline && STATE.deadline <= new Date() && p.status !== 'finished');
+  document.body.classList.toggle('lab-locked', !!locked);
+  const b = document.getElementById('lockBanner');
+  if (!b) return;
+  if (locked) {
+    const why = p.stopped_reason === 'instructor'
+      ? 'El instructor finalizó el laboratorio.'
+      : 'Se cumplió el tiempo límite de ' + Math.round((STATE.timeLimit || 120) / 60 * 10) / 10 + ' horas.';
+    document.getElementById('lockWhy').textContent = why + ' Tu puntaje queda en el ranking; ya no se pueden enviar evidencias.';
+    b.classList.add('show');
+  } else b.classList.remove('show');
+}
+
 async function loadMe() {
   try {
     const url = STATE.participantId
@@ -487,6 +523,7 @@ async function loadMe() {
     if (!data.ok) return false;
     const p = data.participant;
     renderCertificate(p);
+    applyTimeState(p);
     STATE.participantId = p.id;
     STATE.participantCode = p.code;
     STATE.cohort = p.cohort;
@@ -866,7 +903,10 @@ async function submitEvidence() {
     });
     const data = await res.json();
     if (!data.ok) {
-      if (data.error === 'already_pending') {
+      if (data.error === 'time_up' || data.error === 'lab_stopped') {
+        showToast(data.error === 'time_up' ? 'Se cumplió el tiempo límite del laboratorio' : 'El laboratorio fue finalizado', 'error');
+        await loadMe();
+      } else if (data.error === 'already_pending') {
         showToast('Ya tienes evidencia en revisión para esta misión', 'error');
       } else if (data.error === 'already_approved') {
         showToast('Esta misión ya fue aprobada', 'error');
@@ -926,12 +966,20 @@ function startTimer() {
   if (STATE.timerInterval) clearInterval(STATE.timerInterval);
   STATE.timerInterval = setInterval(() => {
     if (!STATE.labStartedAt) return;
-    const elapsed = Math.floor((Date.now() - STATE.labStartedAt.getTime()) / 1000);
-    const h = Math.floor(elapsed / 3600);
-    const m = Math.floor((elapsed % 3600) / 60);
-    const s = elapsed % 60;
-    document.getElementById('pTimer').textContent =
-      String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    const fmt = t => [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map(n => String(n).padStart(2,'0')).join(':');
+    const el = document.getElementById('pTimer');
+    const pill = el.closest('.pill');
+    if (STATE.deadline && STATE.status !== 'finished') {
+      // Cuenta regresiva hasta el límite del laboratorio
+      const left = Math.max(0, Math.floor((STATE.deadline.getTime() - Date.now()) / 1000));
+      el.textContent = fmt(left) + ' restantes';
+      pill.classList.toggle('low', left > 0 && left <= 900);
+      pill.classList.toggle('out', left === 0 || STATE.status === 'stopped');
+      if (left === 0 && !document.body.classList.contains('lab-locked')) applyTimeState({ status: 'stopped', deadline_at: STATE.deadline.toISOString(), time_limit_minutes: STATE.timeLimit });
+    } else {
+      const elapsed = Math.floor((Date.now() - STATE.labStartedAt.getTime()) / 1000);
+      el.textContent = fmt(elapsed);
+    }
   }, 1000);
 }
 function startPolling() {

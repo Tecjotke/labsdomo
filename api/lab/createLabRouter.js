@@ -99,6 +99,26 @@ async function isChallengeUnlocked(participantId, challenge) {
   return !!data;
 }
 
+
+// ─────────────────────────────────────────────────────────────────────
+// Límite de tiempo del laboratorio (por participante, desde que inicia)
+// ─────────────────────────────────────────────────────────────────────
+async function stopOverdue(cohort) {
+  try {
+    await supabase.rpc('lab_stop_overdue', { p_prefix: CFG.prefix, p_cohort: cohort });
+  } catch (e) { console.error('stopOverdue', e.message); }
+}
+
+async function getTimeLimit(cohort) {
+  const { data } = await supabase.from(T('cohorts')).select('time_limit_minutes').eq('id', cohort).maybeSingle();
+  return data?.time_limit_minutes || 0;
+}
+
+function deadlineFor(p, limitMin) {
+  if (!p.lab_started_at || !limitMin) return null;
+  return new Date(new Date(p.lab_started_at).getTime() + limitMin * 60000);
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // Rutas
 // ─────────────────────────────────────────────────────────────────────
@@ -244,8 +264,14 @@ router.get('/me', async (req, res) => {
   try {
     const pid = getParticipantIdFromReq(req);
     if (!pid) return res.status(401).json({ ok: false, error: 'no_session' });
-    const p = await fetchParticipant(pid);
+    let p = await fetchParticipant(pid);
     if (!p) return res.status(404).json({ ok: false, error: 'not_found' });
+    const timeLimit = await getTimeLimit(p.cohort);
+    if (p.status === 'active') {
+      const dl = deadlineFor(p, timeLimit);
+      if (dl && dl < new Date()) { await stopOverdue(p.cohort); p = await fetchParticipant(pid); }
+    }
+    const deadline = deadlineFor(p, timeLimit);
 
     const { data: completions } = await supabase
       .from(T('completions'))
@@ -276,7 +302,10 @@ router.get('/me', async (req, res) => {
         current_level: p.current_level,
         lab_started_at: p.lab_started_at,
         lab_finished_at: p.lab_finished_at,
-        certificate_id: p.certificate_id || null
+        certificate_id: p.certificate_id || null,
+        stopped_reason: p.stopped_reason || null,
+        time_limit_minutes: timeLimit,
+        deadline_at: deadline ? deadline.toISOString() : null
       },
       completions: completions || [],
       hints_used: hints || [],
@@ -294,6 +323,8 @@ router.post('/hint', async (req, res) => {
     const pid = getParticipantIdFromReq(req);
     const { challenge_id } = req.body || {};
     if (!pid || !challenge_id) return res.status(400).json({ ok: false, error: 'missing_fields' });
+    const hp = await fetchParticipant(pid);
+    if (hp && hp.status === 'stopped') return res.status(409).json({ ok: false, error: 'lab_stopped' });
 
     const ch = await fetchChallenge(challenge_id);
     if (!ch) return res.status(404).json({ ok: false, error: 'challenge_not_found' });
@@ -328,6 +359,7 @@ router.get('/leaderboard', async (req, res) => {
   try {
     const cohort = req.query.cohort || DEFAULT_COHORT;
     const limit = Math.min(parseInt(req.query.limit || '50', 10), 200);
+    await stopOverdue(cohort);
     const { data, error } = await supabase
       .from(T('leaderboard'))
       .select('rank, participant_code, full_name, company, city, total_score, current_level, status, time_str, elapsed_seconds, challenges_completed, badges_count')
@@ -377,13 +409,15 @@ function requireAdmin(req, res, next) {
 router.get('/instructor/live', requireAdmin, async (req, res) => {
   try {
     const cohort = req.query.cohort || DEFAULT_COHORT;
+    await stopOverdue(cohort);
+    const timeLimit = await getTimeLimit(cohort);
     const { data, error } = await supabase
       .from(T('instructor_live'))
       .select('*')
       .eq('cohort', cohort)
       .order('total_score', { ascending: false });
     if (error) throw error;
-    res.json({ ok: true, cohort, participants: data });
+    res.json({ ok: true, cohort, time_limit_minutes: timeLimit, participants: data });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -537,6 +571,14 @@ router.post('/evidence', async (req, res) => {
     const p = await fetchParticipant(pid);
     if (!p) return res.status(404).json({ ok: false, error: 'participant_not_found' });
     if (!p.lab_started_at) return res.status(400).json({ ok: false, error: 'lab_not_started' });
+    if (p.status === 'stopped') return res.status(409).json({ ok: false, error: 'lab_stopped' });
+    {
+      const dl = deadlineFor(p, await getTimeLimit(p.cohort));
+      if (dl && dl < new Date() && p.status !== 'finished') {
+        await stopOverdue(p.cohort);
+        return res.status(409).json({ ok: false, error: 'time_up' });
+      }
+    }
 
     const ch = await fetchChallenge(challenge_id);
     if (!ch) return res.status(404).json({ ok: false, error: 'challenge_not_found' });
@@ -838,6 +880,27 @@ router.post('/instructor/evidence/:id/reject', requireAdmin, async (req, res) =>
     res.json({ ok: true, evidence: data, new_total_score: totalScore });
   } catch (e) {
     console.error('[' + CFG.tag + '] reject error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+
+// POST /instructor/stop-all  [admin]
+// Detiene a todos los participantes activos de la cohorte que no han terminado.
+router.post('/instructor/stop-all', requireAdmin, async (req, res) => {
+  try {
+    const cohort = (req.body && req.body.cohort) || DEFAULT_COHORT;
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from(T('participants'))
+      .update({ status: 'stopped', stopped_reason: 'instructor', lab_finished_at: now })
+      .eq('cohort', cohort)
+      .eq('status', 'active')
+      .select('id');
+    if (error) throw error;
+    res.json({ ok: true, stopped: (data || []).length });
+  } catch (e) {
+    console.error('stop-all error:', e);
     res.status(500).json({ ok: false, error: e.message });
   }
 });

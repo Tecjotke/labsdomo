@@ -28,6 +28,12 @@
   .view-tab{padding:10px 18px;background:var(--bg-1);border:1px solid var(--border-default);color:var(--fg-2);border-radius:10px;cursor:pointer;font-size:.9rem;font-weight:600;display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display)}
   .view-tab.active{background:var(--bg-3);color:var(--fg-1);border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
   .view-tab .count{font-size:.72rem;background:var(--bg-2);padding:1px 7px;border-radius:5px;font-family:var(--font-mono)}
+  .vt-spacer{flex:1}
+  .vt-limit{font-family:var(--font-mono);font-size:.74rem;color:var(--fg-3);align-self:center}
+  .stop-all{background:var(--danger-bg);border:1px solid var(--danger);color:var(--danger);padding:10px 16px;border-radius:10px;cursor:pointer;font-size:.86rem;font-weight:700;display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display)}
+  .stop-all:hover{background:var(--danger);color:#fff}
+  .stop-all:disabled{opacity:.5;cursor:not-allowed}
+  .pp-badge.stopped{color:#C490F5;border-color:#C490F5;background:rgba(196,144,245,.12)}
   .pp-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:20px 0 14px}
   .pp-search{flex:1;min-width:220px;padding:10px 13px;background:var(--bg-inset);border:1px solid var(--border-default);color:var(--fg-1);border-radius:9px;font-size:.9rem;outline:none}
   .pp-search:focus{border-color:var(--accent)}
@@ -122,7 +128,10 @@
   viewTabs.innerHTML = `
     <button class="view-tab active" data-view="evidence"><i data-lucide="image" style="width:15px;height:15px"></i> Evidencias</button>
     <button class="view-tab" data-view="people"><i data-lucide="users" style="width:15px;height:15px"></i> Participantes <span class="count" id="ppCount">0</span></button>
-    <button class="view-tab" data-view="ranking"><i data-lucide="trophy" style="width:15px;height:15px"></i> Ranking en vivo</button>`;
+    <button class="view-tab" data-view="ranking"><i data-lucide="trophy" style="width:15px;height:15px"></i> Ranking en vivo</button>
+    <span class="vt-spacer"></span>
+    <span class="vt-limit" id="vtLimit">Límite: 2 h por participante</span>
+    <button class="stop-all" id="stopAll" type="button"><i data-lucide="octagon-x" style="width:15px;height:15px"></i> Finalizar a quienes no terminaron</button>`;
   main.insertBefore(viewTabs, evTabs);
 
   const people = document.createElement('section');
@@ -166,6 +175,7 @@
     </div>`;
   main.appendChild(ranking);
 
+  document.getElementById('stopAll').addEventListener('click', stopAll);
   viewTabs.addEventListener('click', e => {
     const b = e.target.closest('.view-tab');
     if (b) setView(b.dataset.view);
@@ -212,6 +222,12 @@
         api('/instructor/evidence/queue?status=pending_review&limit=200')
       ]);
       P.participants = live.participants || [];
+      if (live.time_limit_minutes) {
+        P.timeLimit = live.time_limit_minutes;
+        const h = Math.round(live.time_limit_minutes / 60 * 10) / 10;
+        const act = P.participants.filter(x => x.status === 'active').length;
+        document.getElementById('vtLimit').textContent = 'Límite: ' + h + ' h por participante · ' + act + ' en curso';
+      }
       P.challenges = ch.challenges || [];
       P.evidenceByPid = {};
       (ev.items || []).forEach(i => { P.evidenceByPid[i.participant_id] = (P.evidenceByPid[i.participant_id] || 0) + 1; });
@@ -243,9 +259,15 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return [h, m, x].map(n => String(n).padStart(2, '0')).join(':');
   }
+  function remaining(p) {
+    if (p.status !== 'active' || !p.lab_started_at || !P.timeLimit) return '';
+    const left = Math.max(0, Math.floor((new Date(p.lab_started_at).getTime() + P.timeLimit * 60000 - Date.now()) / 1000));
+    const t = [Math.floor(left / 3600), Math.floor((left % 3600) / 60)].map(n => String(n).padStart(2, '0')).join(':');
+    return `<div class="pp-sub" style="color:${left <= 900 ? 'var(--warn)' : 'var(--fg-3)'}">quedan ${t}</div>`;
+  }
   function statusLabel(p) {
     if (isIdle(p)) return ['idle', 'Inactivo'];
-    return ({ active: ['active', 'En curso'], finished: ['finished', 'Terminó'], registered: ['registered', 'Inscrito'], abandoned: ['abandoned', 'Retirado'] })[p.status] || ['registered', p.status];
+    return ({ active: ['active', 'En curso'], finished: ['finished', 'Terminó'], registered: ['registered', 'Inscrito'], abandoned: ['abandoned', 'Retirado'], stopped: ['stopped', 'Detenido'] })[p.status] || ['registered', p.status];
   }
   function stepCell(p) {
     if (p.status === 'finished' || !p.current_challenge_id) {
@@ -261,6 +283,28 @@
       .sort((a, b) => (b.total_score - a.total_score) || ((b.completed_count || 0) - (a.completed_count || 0)) || String(a.full_name).localeCompare(String(b.full_name)));
   }
 
+
+  async function stopAll() {
+    await loadData();
+    const act = P.participants.filter(p => p.status === 'active');
+    if (!act.length) { if (window.showToast) showToast('No hay participantes en curso', 'success'); return; }
+    if (!confirm('¿Finalizar el laboratorio para ' + act.length + ' participante(s) que no han terminado?\n\nQuedarán como "Detenido": conservan su puntaje en el ranking, ya no podrán enviar evidencias y no reciben certificado.')) return;
+    const btn = document.getElementById('stopAll'); btn.disabled = true;
+    try {
+      const res = await fetch(CFG.api + '/instructor/stop-all', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + CFG.getToken(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Error');
+      if (window.showToast) showToast(data.stopped + ' participante(s) finalizados', 'success');
+      loadData();
+    } catch (e) {
+      if (window.showToast) showToast('Error: ' + e.message, 'error');
+    } finally { btn.disabled = false; }
+  }
+
   // ───────────────────────── participantes ─────────────────────────
   function renderPeople() {
     const all = P.participants;
@@ -273,7 +317,7 @@
     const avg = all.length ? Math.round(all.reduce((s, p) => s + (p.total_score || 0), 0) / all.length) : 0;
     const pend = Object.values(P.evidenceByPid).reduce((a, b) => a + b, 0);
     document.getElementById('ppSummary').innerHTML = [
-      [all.length, 'Inscritos'], [active, 'En curso'], [finished, 'Terminaron'], [avg, 'Puntaje promedio'], [pend, 'Evidencias por revisar']
+      [all.length, 'Inscritos'], [active, 'En curso'], [finished, 'Terminaron'], [all.filter(p => p.status === 'stopped').length, 'Detenidos'], [avg, 'Puntaje promedio'], [pend, 'Evidencias por revisar']
     ].map(([v, l]) => `<div class="pp-kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 
     let list = all.filter(p => {
@@ -308,7 +352,7 @@
         <td><div class="pp-progress"><div class="pp-bar"><span style="width:${pc}%"></span></div><span class="pp-pct">${p.completed_count || 0}/${totalChallenges()}</span></div>
             ${pend ? `<div class="pp-pend">${pend} evidencia${pend > 1 ? 's' : ''} por revisar</div>` : ''}</td>
         <td><span class="pp-badge ${cls}">${lbl}</span><div class="pp-sub">${ago(p.seconds_since_activity)}</div></td>
-        <td style="font-family:var(--font-mono);font-size:.8rem">${elapsed(p)}</td>
+        <td style="font-family:var(--font-mono);font-size:.8rem">${elapsed(p)}${remaining(p)}</td>
         <td>${action}</td>
       </tr>`;
     }).join('');
@@ -399,7 +443,7 @@
         <div class="pos">${pos}</div>
         <div class="who">
           <div class="nm">${esc(shortName(p.full_name))}${mv}</div>
-          <div class="meta">${esc(p.company || '')} · ${p.completed_count || 0}/${totalChallenges()} misiones</div>
+          <div class="meta">${esc(p.company || '')} · ${p.completed_count || 0}/${totalChallenges()} misiones${p.status === 'stopped' ? ' · ⏱ tiempo cumplido' : ''}${p.status === 'finished' ? ' · ✓ terminó' : ''}</div>
           <div class="bar"><span style="width:${Math.round((p.total_score || 0) * 100 / maxScore)}%"></span></div>
         </div>
         <div class="sc">${p.total_score}${delta ? `<span class="delta">+${delta}</span>` : ''}</div>
