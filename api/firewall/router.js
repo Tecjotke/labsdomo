@@ -14,9 +14,10 @@ const router = express.Router();
 // ─────────────────────────────────────────────────────────────────────
 // Supabase client (reutiliza las mismas env vars del lab SCE)
 // ─────────────────────────────────────────────────────────────────────
+const { serverSupabaseKey } = require('../lib/security');
 const supabase = createClient(
   process.env.SUPABASE_URL,
-  process.env.SUPABASE_ANON_KEY,
+  serverSupabaseKey(),
   { auth: { persistSession: false } }
 );
 
@@ -573,7 +574,9 @@ function requireAdmin(req, res, next) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return res.status(401).json({ ok: false, error: 'no_token' });
   try {
+    if (!process.env.JWT_SECRET) return res.status(503).json({ ok: false, error: 'admin_not_configured' });
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (decoded.role !== 'admin') return res.status(403).json({ ok: false, error: 'forbidden' });
     req.admin = decoded;
     next();
   } catch (e) {

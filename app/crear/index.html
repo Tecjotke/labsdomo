@@ -72,6 +72,19 @@ header{background:#fff;border-bottom:1px solid #e2e8f0;padding:12px 16px;positio
 </style>
 </head>
 <body>
+<div id="rfp-login" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(6,9,18,.92);align-items:center;justify-content:center;padding:20px">
+  <form id="rfp-login-form" style="background:#101626;border:1px solid #2A3854;border-radius:14px;padding:28px;width:100%;max-width:380px;color:#E6EBF5;font-family:Inter,system-ui,sans-serif">
+    <h2 style="margin:0 0 6px;font-size:1.25rem">Analizador de pliegos</h2>
+    <p style="margin:0 0 18px;color:#9AA7BD;font-size:.88rem">Acceso restringido. Usa las credenciales de administrador de labsdomo.</p>
+    <label style="display:block;font-size:.8rem;color:#9AA7BD;margin-bottom:6px">Correo</label>
+    <input id="rfp-email" type="email" autocomplete="username" required style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2A3854;background:#060912;color:#E6EBF5;margin-bottom:12px">
+    <label style="display:block;font-size:.8rem;color:#9AA7BD;margin-bottom:6px">Contraseña</label>
+    <input id="rfp-pass" type="password" autocomplete="current-password" required style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2A3854;background:#060912;color:#E6EBF5;margin-bottom:12px">
+    <div id="rfp-login-err" style="display:none;color:#FF5A6E;font-size:.84rem;margin-bottom:10px"></div>
+    <button type="submit" style="width:100%;padding:11px;border:0;border-radius:8px;background:#B0E53C;color:#0A0E1A;font-weight:700;cursor:pointer">Iniciar sesión</button>
+  </form>
+</div>
+
 <div id="toast"></div>
 <header>
   <div class="header-inner">
@@ -142,15 +155,37 @@ header{background:#fff;border-bottom:1px solid #e2e8f0;padding:12px 16px;positio
   </div>
 </div>
 <script>
-var SB_URL="https://mplmmyeurhknpobtswmv.supabase.co";
-var SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wbG1teWV1cmhrbnBvYnRzd212Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUwNTA3MDMsImV4cCI6MjA5MDYyNjcwM30.kQhAz8Sedc6DhrDsfiKWArtiolLBB0rRLvj7zxj2RkA";
-var SB_H={"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY};
+// Acceso a la base a través del backend autenticado (/api/rfp). La página ya no lleva llaves de Supabase.
+var RFP_TOKEN=null;try{RFP_TOKEN=sessionStorage.getItem("rfp_admin_token");}catch(e){}
+function rfpFetch(p,opt){
+  opt=opt||{};opt.headers=Object.assign({"Content-Type":"application/json"},opt.headers||{});
+  if(RFP_TOKEN)opt.headers.Authorization="Bearer "+RFP_TOKEN;
+  return fetch("/api/rfp/rest/"+p,opt).then(function(r){
+    if(r.status===401||r.status===403){showLogin();throw new Error("Sesión requerida");}
+    return r;
+  });
+}
 var SYS="Eres ingeniero certificado Sophos para DOMOTES. Extrae TODOS los requisitos del documento. Responde SOLO JSON array sin markdown: [{requisito,producto,estado:Cumple|Cumple parcialmente|No cumple|Requiere evaluacion,descripcion,url}]. Fuentes: https://docs.sophos.com/nsg/sophos-firewall/22.0/help/en-us/webhelp/onlinehelp/index.html https://support.sophos.com/support/s/?language=en_US";
 var filePayload=null,rows=[],savedIds={},proyId=null,bancoAll=[];
-function sbGet(p){return fetch(SB_URL+"/rest/v1/"+p,{headers:SB_H}).then(function(r){return r.json();});}
-function sbPost(p,b){return fetch(SB_URL+"/rest/v1/"+p,{method:"POST",headers:Object.assign({},SB_H,{"Prefer":"return=representation"}),body:JSON.stringify(b)}).then(function(r){return r.json();});}
-function sbPatch(p,b){return fetch(SB_URL+"/rest/v1/"+p,{method:"PATCH",headers:Object.assign({},SB_H,{"Prefer":"return=representation"}),body:JSON.stringify(b)}).then(function(r){return r.json();});}
-function sbDel(p){return fetch(SB_URL+"/rest/v1/"+p,{method:"DELETE",headers:SB_H});}
+function sbGet(p){return rfpFetch(p).then(function(r){return r.json();});}
+function sbPost(p,b){return rfpFetch(p,{method:"POST",body:JSON.stringify(b)}).then(function(r){return r.json();});}
+function sbPatch(p,b){return rfpFetch(p,{method:"PATCH",body:JSON.stringify(b)}).then(function(r){return r.json();});}
+function sbDel(p){return rfpFetch(p,{method:"DELETE"});}
+
+function showLogin(){var o=document.getElementById("rfp-login");if(o)o.style.display="flex";}
+document.getElementById("rfp-login-form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var err=document.getElementById("rfp-login-err");err.style.display="none";
+  fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.getElementById("rfp-email").value,password:document.getElementById("rfp-pass").value})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(!d.success){err.textContent=d.error||"Credenciales inválidas";err.style.display="block";return;}
+      RFP_TOKEN=d.token;try{sessionStorage.setItem("rfp_admin_token",d.token);}catch(e){}
+      document.getElementById("rfp-login").style.display="none";
+      sbGet("rfp_banco?select=id").then(function(x){document.getElementById("banco-count").textContent=Array.isArray(x)?x.length:0;}).catch(function(){});
+    }).catch(function(){err.textContent="Error de red";err.style.display="block";});
+});
+if(!RFP_TOKEN)showLogin();
 function toast(m,d){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none";},d||2500);}
 function showErr(m){var e=document.getElementById("err-msg");e.textContent=m;e.className="err-box";}
 function hideErr(){document.getElementById("err-msg").className="err-box hidden";}

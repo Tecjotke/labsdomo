@@ -14,6 +14,8 @@ const fwRouter = require('./api/firewall/router');
 const epRouter = require('./api/endpoint/router');
 const scRouter = require('./api/sce/router');
 const certRouter = require('./api/certificates/router');
+const { serverSupabaseKey, corsOptions, securityHeaders, loginGuard } = require('./api/lib/security');
+const rfpRouter = require('./api/rfp/router');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,22 +23,23 @@ const PORT = process.env.PORT || 3000;
 // ══════════════════════════════════════════════════════════════════════════════
 // CONFIGURACIÓN ADMIN
 // ══════════════════════════════════════════════════════════════════════════════
-const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
-const JWT_EXPIRES = '24h';
-
-// Hash calculado de forma síncrona al iniciar el módulo
-// para que esté disponible desde la primera petición en Vercel
-const ADMIN_PASS  = process.env.ADMIN_PASSWORD || 'S0ph0s@Dmt2026!';
-const ADMIN_USER = {
-  email: process.env.ADMIN_EMAIL || 'preventa2@domotes.com',
-  passwordHash: bcrypt.hashSync(ADMIN_PASS, 10)
-};
+// Sin valores por defecto: si falta una variable, el login de admin queda deshabilitado.
+const JWT_SECRET = process.env.JWT_SECRET || null;
+const JWT_EXPIRES = '12h';
+const ADMIN_USER = (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD)
+  ? { email: process.env.ADMIN_EMAIL, passwordHash: bcrypt.hashSync(process.env.ADMIN_PASSWORD, 10) }
+  : null;
+if (!JWT_SECRET || !ADMIN_USER) {
+  console.error('⚠️  Faltan JWT_SECRET, ADMIN_EMAIL o ADMIN_PASSWORD: el panel de administración queda deshabilitado.');
+}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // MIDDLEWARE
 // ══════════════════════════════════════════════════════════════════════════════
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(securityHeaders);
+app.use(cors(corsOptions));
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
 // Firewall CTF module — todos los endpoints /api/firewall/*
@@ -50,6 +53,9 @@ app.use('/api/sce', scRouter);
 
 // Certificados públicos — /api/certificate/:id
 app.use('/api/certificate', certRouter);
+
+// Analizador de pliegos (banco de respuestas) — /api/rfp/*  [requiere admin]
+app.use('/api/rfp', rfpRouter);
 
 // Páginas con rutas limpias (en Vercel las resuelve vercel.json)
 app.get(['/certificado', '/certificado/*'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'certificado', 'index.html')));
@@ -70,6 +76,7 @@ function authenticateToken(req, res, next) {
     return res.status(401).json({ success: false, error: 'Token requerido' });
   }
 
+  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'Administración no configurada' });
   jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) {
       return res.status(403).json({ success: false, error: 'Token inválido o expirado' });
@@ -87,7 +94,7 @@ let isSupabaseConnected = false;
 
 function initSupabase() {
   const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_ANON_KEY;
+  const supabaseKey = serverSupabaseKey();
 
   if (!supabaseUrl || !supabaseKey) {
     console.error('❌ Error: SUPABASE_URL y SUPABASE_ANON_KEY son requeridos en .env');
@@ -437,25 +444,27 @@ app.get('/api/admin/surveys/export', authenticateToken, async (req, res) => {
 // API ADMIN - AUTENTICACIÓN
 // ══════════════════════════════════════════════════════════════════════════════
 
-app.post('/api/admin/login', async (req, res) => {
-  const { email, password } = req.body;
+app.post('/api/admin/login', loginGuard, async (req, res) => {
+  const { email, password } = req.body || {};
 
+  if (!ADMIN_USER || !JWT_SECRET) {
+    return res.status(503).json({ success: false, error: 'Administración no configurada' });
+  }
   if (!email || !password) {
     return res.status(400).json({ success: false, error: 'Email y contraseña requeridos' });
   }
 
-  if (email.toLowerCase() !== ADMIN_USER.email.toLowerCase()) {
+  const emailOk = String(email).toLowerCase() === ADMIN_USER.email.toLowerCase();
+  // Se compara siempre el hash para no revelar por tiempo si el correo existe
+  const passOk = await bcrypt.compare(String(password), ADMIN_USER.passwordHash);
+  if (!emailOk || !passOk) {
+    req.loginFailed();
     return res.status(401).json({ success: false, error: 'Credenciales inválidas' });
   }
 
-  const validPassword = await bcrypt.compare(password, ADMIN_USER.passwordHash);
-  if (!validPassword) {
-    return res.status(401).json({ success: false, error: 'Credenciales inválidas' });
-  }
-
+  req.loginOk();
   const token = jwt.sign({ email: ADMIN_USER.email, role: 'admin' }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
-
-  console.log(`🔐 Admin login: ${email}`);
+  console.log(`🔐 Admin login: ${ADMIN_USER.email}`);
   res.json({ success: true, token, expiresIn: JWT_EXPIRES });
 });
 
@@ -741,7 +750,7 @@ async function startServer() {
   console.log('   LABORATORIO SOPHOS CERTIFIED ENGINEER - SERVER');
   console.log('══════════════════════════════════════════════════════════════\n');
 
-  console.log(`👤 Admin: ${ADMIN_USER.email} (hash precargado)`);
+  console.log(`👤 Admin: ${ADMIN_USER ? ADMIN_USER.email : 'NO CONFIGURADO'}`);
 
   const supabaseInitialized = initSupabase();
   if (supabaseInitialized) {

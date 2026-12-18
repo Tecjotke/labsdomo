@@ -4,7 +4,8 @@ const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 
 const router = express.Router();
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const { serverSupabaseKey } = require('../lib/security');
+const supabase = createClient(process.env.SUPABASE_URL, serverSupabaseKey(), { auth: { persistSession: false } });
 
 const LABS = {
   FW: { prefix: 'fw', lab: 'firewall', title: 'Workshop Sophos · Laboratorio Firewall',
