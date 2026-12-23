@@ -274,6 +274,42 @@
   body.lab-locked .dropzone, body.lab-locked #submitEvidenceBtn { display: none !important; }
   .locked-note{display:none;padding:14px;border-radius:10px;background:rgba(255,90,110,.08);border:1px solid rgba(255,90,110,.4);color:var(--fg-2);font-size:.86rem;margin-top:10px}
   body.lab-locked .locked-note{display:block}
+
+  /* Consola Sophos Fusion (validación por API) */
+  .sx-panel{background:var(--bg-1);border:1px solid var(--border-default);border-radius:14px;padding:18px 20px;margin-bottom:24px}
+  .sx-panel.on{border-color:rgba(176,229,60,.55)}
+  .sx-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .sx-head h3{font-family:var(--font-display);font-size:1.05rem;margin:0;flex:1;display:flex;align-items:center;gap:8px}
+  .sx-state{font-size:.72rem;padding:4px 10px;border-radius:999px;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+  .sx-state.on{background:var(--success-bg);color:var(--success)}
+  .sx-state.off{background:var(--warn-bg);color:var(--warn)}
+  .sx-state.err{background:var(--danger-bg);color:var(--danger)}
+  .sx-sub{color:var(--fg-2);font-size:.86rem;line-height:1.55;margin:0 0 12px}
+  .sx-steps{margin:0 0 14px 18px;padding:0;color:var(--fg-2);font-size:.84rem;line-height:1.7}
+  .sx-steps b{color:var(--fg-1)}
+  .sx-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px}
+  .sx-form input{padding:10px 12px;background:var(--bg-inset);border:1px solid var(--border-default);color:var(--fg-1);border-radius:9px;font-family:var(--font-mono);font-size:.82rem;outline:none;min-width:0}
+  .sx-form input:focus{border-color:var(--accent)}
+  .sx-btn{padding:10px 16px;border-radius:9px;border:none;background:var(--accent);color:var(--fg-on-accent);font-weight:700;cursor:pointer;font-family:var(--font-display);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .sx-btn:disabled{opacity:.55;cursor:not-allowed}
+  .sx-btn.ghost{background:transparent;color:var(--fg-2);border:1px solid var(--border-default)}
+  .sx-info{display:flex;gap:18px;flex-wrap:wrap;font-size:.82rem;color:var(--fg-2);align-items:center}
+  .sx-info code{font-family:var(--font-mono);color:var(--fg-1)}
+  .sx-err{margin-top:10px;font-size:.84rem;color:var(--danger)}
+  .sx-note{margin-top:10px;font-size:.76rem;color:var(--fg-3)}
+  @media (max-width:700px){.sx-form{grid-template-columns:1fr}}
+  .api-tag{display:inline-block;font-size:.62rem;font-weight:700;letter-spacing:.4px;padding:2px 6px;border-radius:5px;background:var(--info-bg);color:var(--sophos-teal);margin-left:4px}
+  .check-list{list-style:none;padding:0;margin:0 0 12px}
+  .check-list li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--border-subtle);font-size:.86rem}
+  .check-list li:last-child{border-bottom:none}
+  .check-list .ck{flex:0 0 22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:.8rem;font-weight:700;border:1px solid var(--border-strong);color:var(--fg-3)}
+  .check-list li.ok .ck{background:var(--success-bg);border-color:var(--success);color:var(--success)}
+  .check-list li.fail .ck{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
+  .check-list li.ok .lbl{text-decoration:line-through;text-decoration-color:var(--success);color:var(--fg-2)}
+  .check-list .det{display:block;font-size:.76rem;color:var(--fg-3);margin-top:2px}
+  .check-list li.fail .det{color:var(--danger)}
+  .check-when{font-size:.74rem;color:var(--fg-3);margin-bottom:10px}
+  body.lab-locked #validateBtn{display:none !important}
 </style>
 </head>
 <body>
@@ -301,7 +337,7 @@
     <div class="welcome-banner" id="welcomeBanner">
       <div>
         <h2>Bienvenido al lab SCE, <span id="welcomeName">Operador</span></h2>
-        <p>Tu código de participante es <span class="accent-text" id="welcomeCode">—</span>. Sube screenshots como evidencia de cada misión. El instructor verificará tu trabajo.</p>
+        <p>Tu código de participante es <span class="accent-text" id="welcomeCode">—</span>. Conecta tu consola trial de Sophos Fusion con una credencial de API: el laboratorio comprueba cada tarea directamente en tu consola.</p>
       </div>
       <button onclick="document.getElementById('welcomeBanner').style.display='none'" style="background:transparent;border:1px solid var(--border-default);color:var(--fg-2);padding:6px 10px;border-radius:8px;cursor:pointer;font-size:.78rem">Ocultar</button>
     </div>
@@ -316,8 +352,15 @@
         <p>Descárgalo en PDF y agrégalo a LinkedIn como certificación. ID <strong id="certId">—</strong></p></div>
       <a class="main" id="certLink" href="#" target="_blank" rel="noopener">Ver certificado y descargar PDF</a>
     </div>
+    <div class="sx-panel" id="sxPanel">
+      <div class="sx-head">
+        <h3><i data-lucide="plug-zap" style="width:18px;height:18px"></i> Tu consola de Sophos Fusion</h3>
+        <span class="sx-state off" id="sxState">Sin conectar</span>
+      </div>
+      <div id="sxBody"><div class="loading" style="padding:10px">Cargando…</div></div>
+    </div>
     <h2 class="section-title">Misiones</h2>
-    <p class="section-sub">Completa cada reto, sube screenshots como evidencia y desbloquea el siguiente nivel.</p>
+    <p class="section-sub">Haz cada tarea en tu consola, pulsa «Validar con la API» y, cuando todo quede tachado, se desbloquea el siguiente nivel.</p>
 
     <div id="levelsContainer"><div class="loading">Cargando misiones...</div></div>
   </section>
@@ -339,12 +382,13 @@
     </div>
 
     <div class="panel">
-      <h3><i data-lucide="help-circle" style="width:18px;height:18px"></i> Cómo enviar evidencia</h3>
+      <h3><i data-lucide="help-circle" style="width:18px;height:18px"></i> Cómo se valida</h3>
       <div style="font-size:.82rem;color:var(--fg-2);line-height:1.6">
-        1. Completa la tarea en tu tenant de Sophos Fusion<br>
-        2. Toma screenshots que prueben el resultado<br>
-        3. Arrastra las imágenes al recuadro de la misión<br>
-        4. El instructor revisa y aprueba ✓
+        1. Conecta tu consola trial con tu credencial de API (solo lectura)<br>
+        2. Haz las tareas de la misión en Sophos Fusion<br>
+        3. Pulsa «Validar con la API»: cada tarea cumplida se tacha<br>
+        4. Con todo tachado ganas los puntos y se abre la siguiente misión ✓<br>
+        <span style="color:var(--fg-3)">La misión final además pide capturas del informe.</span>
       </div>
     </div>
   </aside>
@@ -375,6 +419,16 @@
       <div class="modal-section">
         <h4>Pista</h4>
         <div id="mHintArea"></div>
+      </div>
+
+      <div class="modal-section" id="mApiSection" style="display:none">
+        <h4>Validación con la API de Sophos</h4>
+        <div class="check-when" id="mApiWhen"></div>
+        <ul class="check-list" id="mApiChecks"></ul>
+        <div class="sx-err" id="mApiErr" style="display:none"></div>
+        <button id="validateBtn" class="submit-evidence-btn" onclick="validateMission()">
+          <i data-lucide="scan-search" style="width:18px;height:18px"></i> Validar con la API
+        </button>
       </div>
 
       <!-- Existing evidence (if any) -->
@@ -426,8 +480,10 @@ const STATE = {
   pollInterval: null,
   supabase: null,
   config: null,
-  pendingUploads: []  // [{file, status:'queued'|'uploading'|'done'|'error', progress, url, ...}]
+  pendingUploads: [],  // [{file, status:'queued'|'uploading'|'done'|'error', progress, url, ...}]
+  sophos: { connected: false, results: {} }
 };
+const API_BASE = '/api/sce';
 
 // ─────────────────────────────────────────────────────────────────────
 // INIT
@@ -465,6 +521,7 @@ async function init() {
     return;
   }
   renderLevels();
+  await loadSophos();
   await loadLeaderboard();
   startTimer();
   startPolling();
@@ -657,7 +714,7 @@ function renderLevels() {
         </div>
         <div class="mission-title">${escapeHtml(ch.title)}</div>
         <div class="mission-meta">
-          <span class="mission-pts">${ch.base_points} pts</span>
+          <span class="mission-pts">${ch.base_points} pts</span>${ch.validation_mode && ch.validation_mode !== 'evidence' ? '<span class="api-tag">API</span>' : ''}
           ${ch.estimated_minutes ? `<span>· ${ch.estimated_minutes} min</span>` : ''}
         </div>
       </div>`;
@@ -715,6 +772,15 @@ async function openMission(id) {
     uploadSec.style.display = 'block';
     uploadTitle.textContent = evList.length > 0 ? 'Reintentar — sube nueva evidencia' : 'Subir evidencia (screenshots)';
   }
+  // Validación por la API de Sophos
+  renderApiSection(ch, !!hasActive || isCompleted(ch));
+  const mode = ch.validation_mode || 'evidence';
+  if (mode === 'api') uploadSec.style.display = 'none';
+  if (mode === 'api+evidence' && !hasActive) {
+    const r = STATE.sophos.results && STATE.sophos.results[ch.id];
+    uploadSec.style.display = (r && r.ok) ? 'block' : 'none';
+    uploadTitle.textContent = 'Paso 2 — sube las capturas del informe y del gráfico de causa raíz';
+  }
 
   document.getElementById('modalOverlay').classList.add('show');
   lucide.createIcons();
@@ -733,7 +799,7 @@ function renderEvidenceHistory(evList) {
     const dateStr = new Date(ev.created_at).toLocaleString('es-CO', { hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit' });
     let feedbackHtml = '';
     if (ev.instructor_feedback) {
-      feedbackHtml = `<div class="ev-feedback ${ev.status === 'rejected' ? 'rejected' : 'approved'}"><strong>Instructor:</strong> ${escapeHtml(ev.instructor_feedback)}</div>`;
+      feedbackHtml = `<div class="ev-feedback ${ev.status === 'rejected' ? 'rejected' : 'approved'}"><strong>${ev.reviewed_by === 'API Sophos' ? 'API Sophos' : 'Instructor'}:</strong> ${escapeHtml(ev.instructor_feedback)}</div>`;
     }
     return `<div class="ev-item ${stCls}">
       <div class="ev-item-head">
@@ -912,6 +978,10 @@ async function submitEvidence() {
         showToast('Esta misión ya fue aprobada', 'error');
       } else if (data.error === 'challenge_locked') {
         showToast('Misión bloqueada — completa la anterior primero', 'error');
+      } else if (data.error === 'api_validation_required') {
+        showToast('Esta misión se valida con la API: pulsa «Validar con la API»', 'error');
+      } else if (data.error === 'api_checks_pending') {
+        showToast('Primero supera la validación con la API', 'error');
       } else {
         showToast('Error: ' + (data.error || 'desconocido'), 'error');
       }
@@ -944,6 +1014,189 @@ async function submitEvidence() {
   }
 }
 window.submitEvidence = submitEvidence;
+
+
+// ─────────────────────────────────────────────────────────────────────
+// CONSOLA SOPHOS FUSION (validación por API)
+// ─────────────────────────────────────────────────────────────────────
+function pidQS() { return 'participant_id=' + encodeURIComponent(STATE.participantId || ''); }
+
+async function loadSophos() {
+  try {
+    const res = await fetch(API_BASE + '/sophos/status?' + pidQS(), { credentials: 'include' });
+    const data = await res.json();
+    if (data.ok) STATE.sophos = data;
+  } catch (e) { console.error('sophos status', e); }
+  renderSophosPanel();
+}
+
+function renderSophosPanel(errMsg) {
+  const sx = STATE.sophos || {};
+  const st = document.getElementById('sxState');
+  const body = document.getElementById('sxBody');
+  const panel = document.getElementById('sxPanel');
+  if (!st || !body) return;
+  panel.classList.toggle('on', !!sx.connected && sx.status !== 'error');
+  if (sx.connected) {
+    const err = sx.status === 'error';
+    st.className = 'sx-state ' + (err ? 'err' : 'on');
+    st.textContent = err ? 'Revisa la conexión' : 'Conectada';
+    body.innerHTML = `
+      <div class="sx-info">
+        <span>Consola <code>${escapeHtml(sx.tenant || '—')}</code></span>
+        <span>Región <code>${escapeHtml(sx.region || '—')}</code></span>
+        <span>Conectada ${sx.connected_at ? new Date(sx.connected_at).toLocaleString('es-CO', { hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit' }) : ''}</span>
+        <button class="sx-btn ghost" onclick="disconnectSophos()"><i data-lucide="unplug" style="width:14px;height:14px"></i> Desconectar</button>
+      </div>
+      ${err && sx.last_error ? `<div class="sx-err">${escapeHtml(sx.last_error)}</div>` : ''}
+      ${errMsg ? `<div class="sx-err">${escapeHtml(errMsg)}</div>` : ''}
+      <div class="sx-note">El laboratorio solo lee tu consola. Tu credencial se guarda cifrada y se borra al terminar el laboratorio.</div>`;
+  } else {
+    st.className = 'sx-state off';
+    st.textContent = 'Sin conectar';
+    body.innerHTML = `
+      <p class="sx-sub">Cada participante conecta <b>su propia consola trial</b>. Así el laboratorio comprueba tus tareas en tu consola, sin capturas.</p>
+      <ol class="sx-steps">
+        <li>Entra a tu consola trial de <b>Sophos Fusion</b></li>
+        <li>Ve a <b>Ajustes globales → Administración de credenciales de API</b> (API Credentials Management) y pulsa <b>Agregar credencial</b></li>
+        <li>Ponle un nombre (por ejemplo <b>labsdomo</b>) y elige el rol <b>Service Principal Read-Only</b></li>
+        <li>Copia el <b>Client ID</b> y el <b>Client Secret</b> y pégalos aquí</li>
+      </ol>
+      <div class="sx-form">
+        <input id="sxClientId" placeholder="Client ID (xxxxxxxx-xxxx-…)" autocomplete="off" spellcheck="false">
+        <input id="sxSecret" type="password" placeholder="Client Secret" autocomplete="off" spellcheck="false">
+        <button class="sx-btn" id="sxConnectBtn" onclick="connectSophos()"><i data-lucide="plug" style="width:15px;height:15px"></i> Conectar</button>
+      </div>
+      ${errMsg ? `<div class="sx-err">${escapeHtml(errMsg)}</div>` : ''}
+      <div class="sx-note">El secreto viaja cifrado (HTTPS), se guarda cifrado y nunca se vuelve a mostrar. Usa solo el rol de lectura.</div>`;
+  }
+  lucide.createIcons();
+}
+
+async function connectSophos() {
+  const id = (document.getElementById('sxClientId').value || '').trim();
+  const secret = (document.getElementById('sxSecret').value || '').trim();
+  if (!id || !secret) { renderSophosPanel('Pega el Client ID y el Client Secret.'); return; }
+  const btn = document.getElementById('sxConnectBtn');
+  btn.disabled = true; btn.textContent = 'Conectando…';
+  try {
+    const res = await fetch(API_BASE + '/sophos/connect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ participant_id: STATE.participantId, client_id: id, client_secret: secret })
+    });
+    const data = await res.json();
+    if (!data.ok) { renderSophosPanel(data.message || data.error || 'No se pudo conectar'); return; }
+    STATE.sophos = data;
+    renderSophosPanel();
+    showToast('Consola conectada ✓', 'success');
+  } catch (e) {
+    renderSophosPanel('Error de red: ' + e.message);
+  }
+}
+window.connectSophos = connectSophos;
+
+async function disconnectSophos() {
+  if (!confirm('¿Desconectar tu consola? Se borra la credencial guardada; tus puntos se mantienen.')) return;
+  try {
+    await fetch(API_BASE + '/sophos/disconnect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ participant_id: STATE.participantId })
+    });
+  } catch (_) {}
+  STATE.sophos = { connected: false, results: {} };
+  renderSophosPanel();
+}
+window.disconnectSophos = disconnectSophos;
+
+function renderApiSection(ch, done) {
+  const sec = document.getElementById('mApiSection');
+  const mode = ch.validation_mode || 'evidence';
+  if (mode === 'evidence' || !(ch.api_checks || []).length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  const last = (STATE.sophos.results || {})[ch.id];
+  const byId = {};
+  (last && last.checks || []).forEach(c => { byId[c.id] = c; });
+  document.getElementById('mApiChecks').innerHTML = ch.api_checks.map(c => {
+    const r = done ? { ok: true } : byId[c.id];
+    const cls = r ? (r.ok ? 'ok' : 'fail') : '';
+    const mark = r ? (r.ok ? '✓' : '✕') : '';
+    const det = r && r.detail ? `<span class="det">${escapeHtml(r.detail)}</span>` : '';
+    return `<li class="${cls}"><span class="ck">${mark}</span><span><span class="lbl">${escapeHtml(c.label)}</span>${det}</span></li>`;
+  }).join('');
+  document.getElementById('mApiWhen').textContent = done
+    ? 'Misión validada ✓'
+    : (last ? 'Última comprobación: ' + new Date(last.checked_at).toLocaleTimeString('es-CO') : 'Aún no has validado esta misión.');
+  const err = document.getElementById('mApiErr');
+  err.style.display = 'none';
+  const btn = document.getElementById('validateBtn');
+  btn.style.display = done ? 'none' : 'flex';
+  btn.disabled = false;
+  btn.innerHTML = '<i data-lucide="scan-search" style="width:18px;height:18px"></i> ' + (STATE.sophos.connected ? 'Validar con la API' : 'Conecta tu consola para validar');
+  if (!STATE.sophos.connected) btn.disabled = true;
+  lucide.createIcons();
+}
+
+async function validateMission() {
+  const ch = STATE.currentMission;
+  if (!ch) return;
+  const btn = document.getElementById('validateBtn');
+  const err = document.getElementById('mApiErr');
+  btn.disabled = true;
+  btn.innerHTML = '<i data-lucide="loader" style="width:16px;height:16px;animation:spin 1s linear infinite"></i> Consultando tu consola…';
+  lucide.createIcons();
+  try {
+    const res = await fetch(API_BASE + '/sophos/validate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ participant_id: STATE.participantId, challenge_id: ch.id })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (data.error === 'time_up' || data.error === 'lab_stopped') { await loadMe(); }
+      if (data.error === 'credential_invalid' || data.error === 'not_connected' || data.error === 'cred_corrupt') await loadSophos();
+      err.textContent = data.message || ({ challenge_locked: 'Misión bloqueada — completa la anterior primero', already_completed: 'Esta misión ya está completada', time_up: 'Se cumplió el tiempo límite del laboratorio', lab_stopped: 'El laboratorio fue finalizado' }[data.error] || ('Error: ' + data.error));
+      err.style.display = 'block';
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="scan-search" style="width:18px;height:18px"></i> Validar con la API';
+      lucide.createIcons();
+      return;
+    }
+    STATE.sophos.results = Object.assign({}, STATE.sophos.results, { [ch.id]: data.result });
+    if (!data.passed) {
+      renderApiSection(ch, false);
+      const pend = data.result.checks.filter(c => !c.ok).length;
+      showToast(pend + ' tarea(s) pendiente(s). Revisa la lista.', 'error');
+      return;
+    }
+    if (data.needs_evidence) {
+      renderApiSection(ch, false);
+      document.getElementById('validateBtn').style.display = 'none';
+      document.getElementById('mApiWhen').textContent = 'API ✓ — ahora sube las capturas del paso 2';
+      const up = document.getElementById('mUploadSection');
+      up.style.display = 'block';
+      document.getElementById('mUploadTitle').textContent = 'Paso 2 — sube las capturas del informe y del gráfico de causa raíz';
+      showToast('Comprobación de la API superada ✓ Sube las capturas para terminar.', 'success');
+      return;
+    }
+    renderApiSection(ch, true);
+    showToast(`+${data.points_awarded} pts · ${ch.id} validada con la API ✓`, 'success');
+    await loadMe();
+    await loadEvidenceForChallenge(ch.id);
+    refreshAggregates();
+    renderLevels();
+    await loadLeaderboard();
+    setTimeout(() => {
+      closeModal();
+      if (data.next_unlocked) showToast('🔓 Desbloqueaste ' + data.next_unlocked.id + ': ' + data.next_unlocked.title, 'success');
+    }, 1400);
+  } catch (e) {
+    err.textContent = 'Error de red: ' + e.message;
+    err.style.display = 'block';
+    btn.disabled = false;
+    btn.innerHTML = '<i data-lucide="scan-search" style="width:18px;height:18px"></i> Validar con la API';
+    lucide.createIcons();
+  }
+}
+window.validateMission = validateMission;
 
 // ─────────────────────────────────────────────────────────────────────
 // LIGHTBOX

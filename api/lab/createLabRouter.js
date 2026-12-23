@@ -149,11 +149,17 @@ router.get('/challenges', async (req, res) => {
   try {
     const { data, error } = await supabase
       .from(T('challenges'))
-      .select('id, code, level, level_name, order_in_level, title, icon, color_token, description_md, tasks, base_points, hint_cost, estimated_minutes, unlock_after, is_final, flag_format_hint, chapter_ref')
+      .select('id, code, level, level_name, order_in_level, title, icon, color_token, description_md, tasks, base_points, hint_cost, estimated_minutes, unlock_after, is_final, flag_format_hint, chapter_ref, validation_mode, api_checks')
       .eq('enabled', true)
       .order('level').order('order_in_level');
     if (error) throw error;
-    res.json({ ok: true, challenges: data });
+    // Al participante solo le mostramos qué se comprueba, no los parámetros internos.
+    const out = (data || []).map(c => ({
+      ...c,
+      validation_mode: c.validation_mode || 'evidence',
+      api_checks: (c.api_checks || []).map(k => ({ id: k.id, label: k.label }))
+    }));
+    res.json({ ok: true, challenges: out });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -607,128 +613,140 @@ router.post('/evidence', async (req, res) => {
       });
     }
 
-    // Compute points with bonuses
-    let points = ch.base_points;
-    const bonuses = [];
-
-    // First blood (no one approved or pending for this challenge yet)
-    const { count: othersCount } = await supabase
-      .from(T('evidence'))
-      .select('participant_id', { count: 'exact', head: true })
-      .eq('challenge_id', challenge_id)
-      .in('status', ['pending_review','approved'])
-      .neq('participant_id', pid);
-    if ((othersCount || 0) === 0) {
-      const bonus = Math.round(ch.base_points * 0.25);
-      points += bonus;
-      bonuses.push({ code: 'FIRST_BLOOD', delta: bonus });
-      await supabase.from(T('badges'))
-        .insert({ participant_id: pid, badge_code: 'FIRST_BLOOD', metadata: { challenge_id } })
-        .select();
+    // Misiones validadas por la API de Sophos
+    const mode = ch.validation_mode || 'evidence';
+    if (mode === 'api') {
+      return res.status(409).json({ ok: false, error: 'api_validation_required' });
+    }
+    if (mode === 'api+evidence') {
+      const conn = await fetchConnection(pid);
+      const r = conn && conn.results && conn.results[challenge_id];
+      if (!r || !r.ok) return res.status(409).json({ ok: false, error: 'api_checks_pending' });
     }
 
-    // Hint cost
-    const { data: hintUsed } = await supabase
-      .from(T('hints_used'))
-      .select('challenge_id')
-      .eq('participant_id', pid)
-      .eq('challenge_id', challenge_id)
-      .maybeSingle();
-    if (hintUsed) {
-      points -= ch.hint_cost;
-      bonuses.push({ code: 'HINT_COST', delta: -ch.hint_cost });
-    } else {
-      const bonus = Math.round(ch.base_points * 0.15);
-      points += bonus;
-      bonuses.push({ code: 'NO_HINTS', delta: bonus });
-    }
-
-    // Speed bonus
-    const elapsed = computeElapsedThisChallenge(p, ch);
-    if (elapsed !== null && ch.estimated_minutes && elapsed < (ch.estimated_minutes * 60 * 0.5)) {
-      const bonus = Math.round(ch.base_points * 0.10);
-      points += bonus;
-      bonuses.push({ code: 'SPEED_BONUS', delta: bonus });
-    }
-
-    points = Math.max(0, points);
-
-    // Insert evidence row
-    const screenshotsClean = validScreenshots.map(s => ({
-      url: s.url,
-      filename: String(s.filename || 'screenshot').slice(0, 120),
-      size_bytes: Number(s.size_bytes) || 0,
-      content_type: String(s.content_type || 'image/png').slice(0, 40),
-      uploaded_at: new Date().toISOString()
-    }));
-
-    const { data: evidence, error: evErr } = await supabase
-      .from(T('evidence'))
-      .insert({
-        participant_id: pid,
-        challenge_id,
-        cohort: p.cohort,
-        screenshots: screenshotsClean,
-        notes_from_participant: notes ? String(notes).slice(0, 1000) : null,
-        status: 'pending_review',
-        points_awarded: points
-      })
-      .select()
-      .single();
-    if (evErr) {
-      console.error('[' + CFG.tag + '] evidence insert error:', evErr);
-      return res.status(500).json({ ok: false, error: evErr.message });
-    }
-
-    // Insert completion (triggers score recompute)
-    const timeTaken = elapsed ?? 0;
-    const { error: compErr } = await supabase.from(T('completions')).insert({
-      participant_id: pid,
-      challenge_id,
-      attempts_count: 1,
-      points_earned: points,
-      time_taken_seconds: timeTaken,
-      hint_used: !!hintUsed,
-      bonuses,
-      evidence_id: evidence.id
-    });
-    if (compErr) {
-      console.error('[' + CFG.tag + '] completion insert error:', compErr);
-      // Rollback evidence
-      await supabase.from(T('evidence')).delete().eq('id', evidence.id);
-      return res.status(500).json({ ok: false, error: compErr.message });
-    }
-
-    // Next unlocked
-    let nextUnlocked = null;
-    const { data: nextCh } = await supabase
-      .from(T('challenges'))
-      .select('id, code, title')
-      .eq('unlock_after', challenge_id)
-      .eq('enabled', true)
-      .maybeSingle();
-    if (nextCh) nextUnlocked = nextCh;
-
-    if (ch.is_final) {
-      await supabase.from(T('badges'))
-        .insert({ participant_id: pid, badge_code: CFG.finalBadge })
-        .select();
-    }
-
-    res.json({
-      ok: true,
-      evidence_id: evidence.id,
-      points_awarded: points,
-      bonuses,
+    const result = await awardCompletion(p, ch, {
+      screenshots: validScreenshots.map(s => ({
+        url: s.url,
+        filename: String(s.filename || 'screenshot').slice(0, 120),
+        size_bytes: Number(s.size_bytes) || 0,
+        content_type: String(s.content_type || 'image/png').slice(0, 40),
+        uploaded_at: new Date().toISOString()
+      })),
+      notes,
       status: 'pending_review',
-      next_unlocked: nextUnlocked,
-      is_final: ch.is_final
+      apiResult: mode === 'api+evidence' ? ((await fetchConnection(pid))?.results?.[challenge_id] || null) : null
     });
+    if (result.error) return res.status(500).json({ ok: false, error: result.error });
+    res.json({ ok: true, ...result, status: 'pending_review' });
   } catch (e) {
     console.error('[' + CFG.tag + '] evidence error:', e);
     res.status(500).json({ ok: false, error: e.message });
   }
 });
+
+// Calcula los puntos (primera sangre, sin pistas, velocidad), registra la evidencia
+// y la completación, y devuelve la siguiente misión desbloqueada.
+// Se usa tanto para evidencias con capturas como para misiones validadas por la API.
+async function awardCompletion(p, ch, { screenshots, notes, status, reviewedBy, apiResult }) {
+  const pid = p.id;
+  const challenge_id = ch.id;
+  let points = ch.base_points;
+  const bonuses = [];
+
+  const { count: othersCount } = await supabase
+    .from(T('evidence'))
+    .select('participant_id', { count: 'exact', head: true })
+    .eq('challenge_id', challenge_id)
+    .in('status', ['pending_review','approved'])
+    .neq('participant_id', pid);
+  if ((othersCount || 0) === 0) {
+    const bonus = Math.round(ch.base_points * 0.25);
+    points += bonus;
+    bonuses.push({ code: 'FIRST_BLOOD', delta: bonus });
+    await supabase.from(T('badges'))
+      .insert({ participant_id: pid, badge_code: 'FIRST_BLOOD', metadata: { challenge_id } })
+      .select();
+  }
+
+  const { data: hintUsed } = await supabase
+    .from(T('hints_used'))
+    .select('challenge_id')
+    .eq('participant_id', pid)
+    .eq('challenge_id', challenge_id)
+    .maybeSingle();
+  if (hintUsed) {
+    points -= ch.hint_cost;
+    bonuses.push({ code: 'HINT_COST', delta: -ch.hint_cost });
+  } else {
+    const bonus = Math.round(ch.base_points * 0.15);
+    points += bonus;
+    bonuses.push({ code: 'NO_HINTS', delta: bonus });
+  }
+
+  const elapsed = computeElapsedThisChallenge(p, ch);
+  if (elapsed !== null && ch.estimated_minutes && elapsed < (ch.estimated_minutes * 60 * 0.5)) {
+    const bonus = Math.round(ch.base_points * 0.10);
+    points += bonus;
+    bonuses.push({ code: 'SPEED_BONUS', delta: bonus });
+  }
+  points = Math.max(0, points);
+
+  const row = {
+    participant_id: pid,
+    challenge_id,
+    cohort: p.cohort,
+    screenshots: screenshots || [],
+    notes_from_participant: notes ? String(notes).slice(0, 1000) : null,
+    status,
+    points_awarded: points,
+    api_result: apiResult || null
+  };
+  if (status === 'approved') {
+    row.reviewed_by = reviewedBy || 'API Sophos';
+    row.reviewed_at = new Date().toISOString();
+    row.instructor_feedback = 'Validado automáticamente con la API de Sophos Fusion';
+  }
+  const { data: evidence, error: evErr } = await supabase.from(T('evidence')).insert(row).select().single();
+  if (evErr) {
+    console.error('[' + CFG.tag + '] evidence insert error:', evErr);
+    return { error: evErr.message };
+  }
+
+  const { error: compErr } = await supabase.from(T('completions')).insert({
+    participant_id: pid,
+    challenge_id,
+    attempts_count: 1,
+    points_earned: points,
+    time_taken_seconds: elapsed ?? 0,
+    hint_used: !!hintUsed,
+    bonuses,
+    evidence_id: evidence.id
+  });
+  if (compErr) {
+    console.error('[' + CFG.tag + '] completion insert error:', compErr);
+    await supabase.from(T('evidence')).delete().eq('id', evidence.id);
+    return { error: compErr.message };
+  }
+
+  const { data: nextCh } = await supabase
+    .from(T('challenges'))
+    .select('id, code, title')
+    .eq('unlock_after', challenge_id)
+    .eq('enabled', true)
+    .maybeSingle();
+
+  if (ch.is_final) {
+    await supabase.from(T('badges')).insert({ participant_id: pid, badge_code: CFG.finalBadge }).select();
+  }
+
+  return {
+    evidence_id: evidence.id,
+    points_awarded: points,
+    bonuses,
+    next_unlocked: nextCh || null,
+    is_final: ch.is_final
+  };
+}
 
 // GET /api/endpoint/evidence/me/:challenge_id
 // Returns evidence state for this participant + this challenge
@@ -930,6 +948,186 @@ router.post('/instructor/participants/:id/status', requireAdmin, async (req, res
     console.error('[' + CFG.tag + '] participant status error:', e);
     res.status(500).json({ ok: false, error: e.message });
   }
+});
+
+// ═════════════════════════════════════════════════════════════════════
+// VALIDACIÓN POR LA API DE SOPHOS FUSION
+// Cada participante conecta su propia consola trial con una credencial de API
+// (rol Service Principal Read-Only). El laboratorio lee la consola y tacha las tareas.
+// ═════════════════════════════════════════════════════════════════════
+const sophos = require('../lib/sophosApi');
+const { runChecks } = require('./sophosChecks');
+const credAad = pid => CFG.prefix + ':' + pid;
+
+async function fetchConnection(pid) {
+  if (!pid) return null;
+  const { data } = await supabase.from('lab_sophos_connections')
+    .select('*').eq('lab', CFG.prefix).eq('participant_id', pid).maybeSingle();
+  return data;
+}
+
+function connectionPublic(c) {
+  if (!c) return { connected: false };
+  return {
+    connected: true,
+    tenant: c.tenant_id ? c.tenant_id.slice(0, 8) + '…' + c.tenant_id.slice(-4) : null,
+    region: (c.data_region || '').replace('https://api-', '').replace('.central.sophos.com', ''),
+    connected_at: c.connected_at,
+    last_check_at: c.last_check_at,
+    status: c.status,
+    last_error: c.last_error,
+    results: c.results || {}
+  };
+}
+
+function sophosErrorMessage(e) {
+  const map = {
+    credential_invalid: 'Sophos rechazó la credencial. Revisa el Client ID y el Client Secret, o crea una credencial nueva.',
+    client_id_format: 'El Client ID debe tener formato UUID (8-4-4-4-12).',
+    client_secret_format: 'El Client Secret no tiene un formato válido. Cópialo completo, sin espacios.',
+    not_tenant: 'La credencial debe crearse dentro de tu consola trial (tenant), no en una cuenta de partner.',
+    sophos_unreachable: 'No se pudo contactar la API de Sophos. Intenta de nuevo en un momento.',
+    forbidden_role: 'La credencial no tiene permiso de lectura. Créala con el rol Service Principal Read-Only.',
+    cred_corrupt: 'La conexión guardada no es válida. Vuelve a conectar tu consola.',
+    cred_key_missing: 'El servidor no tiene configurada la clave de cifrado.'
+  };
+  return map[e.code] || e.message || 'Error con la API de Sophos';
+}
+
+async function activeParticipant(req, res) {
+  const pid = getParticipantIdFromReq(req);
+  if (!pid) { res.status(401).json({ ok: false, error: 'no_session' }); return null; }
+  const p = await fetchParticipant(pid);
+  if (!p) { res.status(404).json({ ok: false, error: 'not_found' }); return null; }
+  return p;
+}
+
+// GET /sophos/status — estado de la conexión del participante
+router.get('/sophos/status', async (req, res) => {
+  try {
+    const p = await activeParticipant(req, res); if (!p) return;
+    res.json({ ok: true, ...connectionPublic(await fetchConnection(p.id)) });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+// POST /sophos/connect  body: { participant_id, client_id, client_secret }
+router.post('/sophos/connect', async (req, res) => {
+  try {
+    const p = await activeParticipant(req, res); if (!p) return;
+    if (p.status === 'stopped' || p.status === 'finished') return res.status(409).json({ ok: false, error: 'lab_closed', message: 'El laboratorio ya terminó.' });
+    let info;
+    try {
+      info = await sophos.connect(req.body && req.body.client_id, req.body && req.body.client_secret);
+    } catch (e) {
+      return res.status(400).json({ ok: false, error: e.code || 'connect_failed', message: sophosErrorMessage(e) });
+    }
+    // Una consola por participante: no se puede reutilizar la de un compañero.
+    const { data: taken } = await supabase.from('lab_sophos_connections')
+      .select('participant_id').eq('lab', CFG.prefix).eq('cohort', p.cohort).eq('tenant_id', info.tenantId)
+      .neq('participant_id', p.id).limit(1);
+    if (taken && taken.length) {
+      return res.status(409).json({ ok: false, error: 'tenant_in_use', message: 'Esa consola ya está conectada por otro participante. Cada persona debe usar su propia consola trial.' });
+    }
+    const row = {
+      lab: CFG.prefix,
+      participant_id: p.id,
+      cohort: p.cohort,
+      cred_enc: sophos.encryptCred(info, credAad(p.id)),
+      tenant_id: info.tenantId,
+      data_region: info.dataRegion,
+      status: 'ok',
+      last_error: null,
+      connected_at: new Date().toISOString()
+    };
+    const { data, error } = await supabase.from('lab_sophos_connections')
+      .upsert(row, { onConflict: 'lab,participant_id' }).select().single();
+    if (error) throw error;
+    res.json({ ok: true, ...connectionPublic(data) });
+  } catch (e) {
+    console.error('[' + CFG.tag + '] sophos connect error:', e.message);
+    res.status(500).json({ ok: false, error: 'server_error', message: 'No se pudo guardar la conexión' });
+  }
+});
+
+// POST /sophos/disconnect — borra la credencial guardada
+router.post('/sophos/disconnect', async (req, res) => {
+  try {
+    const p = await activeParticipant(req, res); if (!p) return;
+    await supabase.from('lab_sophos_connections').delete().eq('lab', CFG.prefix).eq('participant_id', p.id);
+    res.json({ ok: true, connected: false });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+// POST /sophos/validate  body: { participant_id, challenge_id }
+// Lee la consola, tacha las tareas cumplidas y, si todas pasan, otorga la misión.
+router.post('/sophos/validate', async (req, res) => {
+  try {
+    const p = await activeParticipant(req, res); if (!p) return;
+    const challenge_id = req.body && req.body.challenge_id;
+    if (!challenge_id) return res.status(400).json({ ok: false, error: 'missing_fields' });
+    if (!p.lab_started_at) return res.status(400).json({ ok: false, error: 'lab_not_started' });
+    if (p.status === 'stopped') return res.status(409).json({ ok: false, error: 'lab_stopped' });
+    {
+      const dl = deadlineFor(p, await getTimeLimit(p.cohort));
+      if (dl && dl < new Date() && p.status !== 'finished') { await stopOverdue(p.cohort); return res.status(409).json({ ok: false, error: 'time_up' }); }
+    }
+    const ch = await fetchChallenge(challenge_id);
+    if (!ch) return res.status(404).json({ ok: false, error: 'challenge_not_found' });
+    const mode = ch.validation_mode || 'evidence';
+    if (mode === 'evidence' || !(ch.api_checks || []).length) return res.status(400).json({ ok: false, error: 'not_api_mission' });
+    if (!(await isChallengeUnlocked(p.id, ch))) return res.status(403).json({ ok: false, error: 'challenge_locked' });
+
+    const { data: done } = await supabase.from(T('completions')).select('challenge_id')
+      .eq('participant_id', p.id).eq('challenge_id', challenge_id).maybeSingle();
+    if (done) return res.status(409).json({ ok: false, error: 'already_completed' });
+
+    const conn = await fetchConnection(p.id);
+    if (!conn) return res.status(409).json({ ok: false, error: 'not_connected', message: 'Primero conecta tu consola de Sophos Fusion.' });
+    if (conn.last_check_at && Date.now() - new Date(conn.last_check_at).getTime() < 8000) {
+      return res.status(429).json({ ok: false, error: 'too_fast', message: 'Espera unos segundos antes de volver a validar.' });
+    }
+    await supabase.from('lab_sophos_connections').update({ last_check_at: new Date().toISOString() }).eq('id', conn.id);
+
+    let result;
+    try {
+      const cred = sophos.decryptCred(conn.cred_enc, credAad(p.id));
+      const api = sophos.session(cred);
+      const sinceMs = new Date(p.lab_started_at).getTime() - 30 * 60000;
+      result = await runChecks(api, ch.api_checks, { sinceMs });
+    } catch (e) {
+      const msg = sophosErrorMessage(e);
+      await supabase.from('lab_sophos_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
+      return res.status(400).json({ ok: false, error: e.code || 'validate_failed', message: msg });
+    }
+
+    const results = Object.assign({}, conn.results || {}, { [challenge_id]: result });
+    await supabase.from('lab_sophos_connections').update({ status: 'ok', last_error: null, results }).eq('id', conn.id);
+
+    if (!result.ok) return res.json({ ok: true, passed: false, result });
+
+    if (mode === 'api+evidence') {
+      return res.json({ ok: true, passed: true, needs_evidence: true, result });
+    }
+
+    const award = await awardCompletion(p, ch, { screenshots: [], notes: null, status: 'approved', apiResult: result });
+    if (award.error) return res.status(500).json({ ok: false, error: award.error });
+    res.json({ ok: true, passed: true, result, ...award });
+  } catch (e) {
+    console.error('[' + CFG.tag + '] sophos validate error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// GET /instructor/sophos  [admin] — qué participantes tienen su consola conectada
+router.get('/instructor/sophos', requireAdmin, async (req, res) => {
+  try {
+    const cohort = req.query.cohort || DEFAULT_COHORT;
+    const { data, error } = await supabase.from('lab_sophos_connections')
+      .select('participant_id, tenant_id, data_region, status, last_error, connected_at, last_check_at, results')
+      .eq('lab', CFG.prefix).eq('cohort', cohort);
+    if (error) throw error;
+    res.json({ ok: true, connections: (data || []).map(c => ({ participant_id: c.participant_id, ...connectionPublic(c) })) });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 return router;
