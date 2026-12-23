@@ -956,7 +956,7 @@ router.post('/instructor/participants/:id/status', requireAdmin, async (req, res
 // (rol Service Principal Read-Only). El laboratorio lee la consola y tacha las tareas.
 // ═════════════════════════════════════════════════════════════════════
 const sophos = require('../lib/sophosApi');
-const { runChecks } = require('./sophosChecks');
+const { runChecks, listEvents } = require('./sophosChecks');
 const credAad = pid => CFG.prefix + ':' + pid;
 
 async function fetchConnection(pid) {
@@ -1128,6 +1128,22 @@ router.get('/instructor/sophos', requireAdmin, async (req, res) => {
     if (error) throw error;
     res.json({ ok: true, connections: (data || []).map(c => ({ participant_id: c.participant_id, ...connectionPublic(c) })) });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+// GET /instructor/sophos/:pid/events  [admin] — eventos recientes de la consola de un participante
+router.get('/instructor/sophos/:pid/events', requireAdmin, async (req, res) => {
+  try {
+    const p = await fetchParticipant(req.params.pid);
+    if (!p) return res.status(404).json({ ok: false, error: 'not_found' });
+    const conn = await fetchConnection(p.id);
+    if (!conn) return res.status(404).json({ ok: false, error: 'not_connected' });
+    const api = sophos.session(sophos.decryptCred(conn.cred_enc, credAad(p.id)));
+    const since = p.lab_started_at ? new Date(p.lab_started_at).getTime() - 30 * 60000 : undefined;
+    const out = await listEvents(api, { sinceMs: since });
+    res.json({ ok: true, participant_code: p.participant_code, ...out });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.code || 'error', message: sophosErrorMessage(e) });
+  }
 });
 
 return router;

@@ -320,7 +320,33 @@
     if (!c) return `<div class="pp-sub" style="color:var(--fg-3)">Consola: ${p.status === 'finished' || p.status === 'stopped' ? 'credencial borrada' : 'sin conectar'}</div>`;
     if (c.status === 'error') return `<div class="pp-sub" style="color:var(--danger)" title="${esc(c.last_error || '')}">Consola: error de conexión</div>`;
     const last = c.last_check_at ? ' · validó ' + new Date(c.last_check_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `<div class="pp-sub" style="color:var(--success)" title="Región ${esc(c.region || '')}">Consola conectada${last}</div>`;
+    return `<div class="pp-sub" style="color:var(--success)" title="Región ${esc(c.region || '')}">Consola conectada${last}</div>
+      <button class="pp-act sx-ev" data-pid="${p.id}" data-name="${esc(p.full_name)}" style="margin-top:4px">Ver eventos</button>`;
+  }
+
+  // Diagnóstico: eventos que la API de Sophos ve en la consola del participante
+  async function showEvents(pid, name) {
+    let box = document.getElementById('sxEvBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'sxEvBox';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(6,9,18,.85);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px';
+      box.addEventListener('click', e => { if (e.target === box) box.remove(); });
+      document.body.appendChild(box);
+    }
+    box.innerHTML = '<div style="background:var(--bg-1,#0F1628);border:1px solid var(--border-strong,#3A4A6E);border-radius:14px;max-width:900px;width:100%;max-height:85vh;overflow:auto;padding:20px"><div style="color:var(--fg-2)">Consultando la consola…</div></div>';
+    const inner = box.firstChild;
+    try {
+      const d = await api('/instructor/sophos/' + encodeURIComponent(pid) + '/events');
+      const rows = (d.items || []).map(e => `<tr><td style="padding:6px 8px;font-family:var(--font-mono);font-size:.75rem;white-space:nowrap">${esc(e.when ? new Date(e.when).toLocaleString('es-CO', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '')}</td><td style="padding:6px 8px;font-size:.75rem">${esc(e.src === 'alert' ? 'Alerta' : 'Evento')}</td><td style="padding:6px 8px;font-family:var(--font-mono);font-size:.75rem">${esc(e.group || '—')}</td><td style="padding:6px 8px;font-size:.8rem">${esc(e.text)}</td></tr>`).join('');
+      inner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3 style="margin:0;font-family:var(--font-display)">Eventos en la consola de ${esc(name)}</h3><button class="pp-act" id="sxEvClose">Cerrar</button></div>
+        <p style="color:var(--fg-3);font-size:.8rem;margin:0 0 10px">Desde el inicio del laboratorio (máximo 24 h). Las misiones de eventos buscan por la columna Grupo.</p>
+        ${d.siemError ? `<p style="color:var(--danger);font-size:.8rem">Eventos SIEM: ${esc(d.siemError)}</p>` : ''}${d.alertError ? `<p style="color:var(--danger);font-size:.8rem">Alertas: ${esc(d.alertError)}</p>` : ''}
+        ${rows ? `<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px 8px">Cuándo</th><th style="text-align:left;padding:6px 8px">Origen</th><th style="text-align:left;padding:6px 8px">Grupo</th><th style="text-align:left;padding:6px 8px">Detalle</th></tr></thead><tbody>${rows}</tbody></table>` : '<p style="color:var(--fg-2)">La consola todavía no tiene eventos en este periodo.</p>'}`;
+    } catch (e) {
+      inner.innerHTML = `<p style="color:var(--danger)">No se pudieron leer los eventos: ${esc(e.message)}</p><button class="pp-act" id="sxEvClose">Cerrar</button>`;
+    }
+    const c = document.getElementById('sxEvClose'); if (c) c.onclick = () => box.remove();
   }
 
   // ───────────────────────── participantes ─────────────────────────
@@ -377,7 +403,8 @@
     document.getElementById('ppTable').innerHTML = `<table class="pp-table">
       <thead><tr><th>#</th><th>Participante</th><th>Empresa</th><th>Puntaje</th><th>Paso actual</th><th>Avance</th><th>Estado</th><th>Tiempo</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table>`;
-    document.querySelectorAll('#ppTable .pp-act').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, b.dataset.st)));
+    document.querySelectorAll('#ppTable .pp-act[data-st]').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, b.dataset.st)));
+    document.querySelectorAll('#ppTable .sx-ev').forEach(b => b.addEventListener('click', () => showEvents(b.dataset.pid, b.dataset.name)));
   }
 
   async function setStatus(id, status) {
