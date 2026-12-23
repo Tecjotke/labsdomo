@@ -229,6 +229,15 @@
         document.getElementById('vtLimit').textContent = 'Límite: ' + h + ' h por participante · ' + act + ' en curso';
       }
       P.challenges = ch.challenges || [];
+      // Consolas Sophos conectadas (laboratorios con validación por API)
+      P.sophosByPid = null;
+      if (P.challenges.some(c => c.validation_mode && c.validation_mode !== 'evidence')) {
+        try {
+          const sx = await api('/instructor/sophos');
+          P.sophosByPid = {};
+          (sx.connections || []).forEach(c => { P.sophosByPid[c.participant_id] = c; });
+        } catch (_) { P.sophosByPid = {}; }
+      }
       P.evidenceByPid = {};
       (ev.items || []).forEach(i => { P.evidenceByPid[i.participant_id] = (P.evidenceByPid[i.participant_id] || 0) + 1; });
       document.getElementById('ppCount').textContent = P.participants.length;
@@ -305,6 +314,15 @@
     } finally { btn.disabled = false; }
   }
 
+  function consoleCell(p) {
+    if (!P.sophosByPid) return '';
+    const c = P.sophosByPid[p.id];
+    if (!c) return `<div class="pp-sub" style="color:var(--fg-3)">Consola: ${p.status === 'finished' || p.status === 'stopped' ? 'credencial borrada' : 'sin conectar'}</div>`;
+    if (c.status === 'error') return `<div class="pp-sub" style="color:var(--danger)" title="${esc(c.last_error || '')}">Consola: error de conexión</div>`;
+    const last = c.last_check_at ? ' · validó ' + new Date(c.last_check_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="pp-sub" style="color:var(--success)" title="Región ${esc(c.region || '')}">Consola conectada${last}</div>`;
+  }
+
   // ───────────────────────── participantes ─────────────────────────
   function renderPeople() {
     const all = P.participants;
@@ -351,7 +369,7 @@
         <td>${stepCell(p)}</td>
         <td><div class="pp-progress"><div class="pp-bar"><span style="width:${pc}%"></span></div><span class="pp-pct">${p.completed_count || 0}/${totalChallenges()}</span></div>
             ${pend ? `<div class="pp-pend">${pend} evidencia${pend > 1 ? 's' : ''} por revisar</div>` : ''}</td>
-        <td><span class="pp-badge ${cls}">${lbl}</span><div class="pp-sub">${ago(p.seconds_since_activity)}</div></td>
+        <td><span class="pp-badge ${cls}">${lbl}</span><div class="pp-sub">${ago(p.seconds_since_activity)}</div>${consoleCell(p)}</td>
         <td style="font-family:var(--font-mono);font-size:.8rem">${elapsed(p)}${remaining(p)}</td>
         <td>${action}</td>
       </tr>`;

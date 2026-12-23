@@ -15,7 +15,7 @@ begin
     select schemaname, tablename, policyname
     from pg_policies
     where schemaname = 'public'
-      and (tablename ~ '^(fw|ep|sc)_' or tablename in ('lab_participants', 'lab_surveys', 'rfp_banco', 'rfp_proyectos'))
+      and (tablename ~ '^(fw|ep|sc)_' or tablename in ('lab_participants', 'lab_surveys', 'rfp_banco', 'rfp_proyectos', 'lab_sophos_connections'))
   loop
     execute format('drop policy %I on %I.%I', r.policyname, r.schemaname, r.tablename);
   end loop;
