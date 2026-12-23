@@ -52,14 +52,15 @@ function createContext(api, opts = {}) {
         let cursor = null;
         for (let i = 0; i < 5; i++) {
           const b = await api.get('/siem/v1/events', cursor ? { cursor, limit: 1000 } : { from_date: fromSec, limit: 1000 });
-          for (const e of b.items || []) out.push({ src: 'event', text: [e.type, e.name, e.threat, e.source].filter(Boolean).join(' · '), when: e.when || e.created_at });
+          for (const e of b.items || []) out.push({ src: 'event', group: e.group || null, type: e.type || null, text: [e.type, e.name, e.threat].filter(Boolean).join(' · '), when: e.when || e.created_at });
           if (!b.has_more || !b.next_cursor) break;
           cursor = b.next_cursor;
         }
       } catch (e) { if (e.code === 'credential_invalid') throw e; out.siemError = e.message; }
       try {
         const items = await api.all('/common/v1/alerts', { pageSize: 100, from: new Date(sinceMs).toISOString() }, 5);
-        for (const a of items) out.push({ src: 'alert', text: [a.category, a.type, a.description].filter(Boolean).join(' · '), when: a.raisedAt });
+        // La categoría de la alerta (applicationControl) equivale al grupo del evento (APPLICATION_CONTROL)
+        for (const a of items) out.push({ src: 'alert', group: a.category ? a.category.replace(/([A-Z])/g, '_$1').toUpperCase() : null, type: a.type || null, text: [a.category, a.type, a.description].filter(Boolean).join(' · '), when: a.raisedAt });
       } catch (e) { if (e.code === 'credential_invalid') throw e; out.alertError = e.message; }
       return out.filter(x => !x.when || new Date(x.when).getTime() >= sinceMs - 5 * 60000);
     })
@@ -189,11 +190,17 @@ const CHECKS = {
     return { ok: !!site, detail: site ? 'Sitio ' + site.url + ' agregado' : 'No hay un sitio local con ' + p.urlContains };
   },
 
+  // Coincide por el grupo oficial del evento (campo group de la API SIEM o categoría de la alerta)
+  // y, opcionalmente, por texto en el tipo o la descripción.
   async events_match(ctx, p) {
     const ev = await ctx.events();
+    const groups = (p.groups || []).map(g => String(g).toUpperCase());
     const inc = (p.patterns || []).map(x => new RegExp(x, 'i'));
     const exc = (p.exclude || []).map(x => new RegExp(x, 'i'));
-    const hits = ev.filter(e => inc.some(r => r.test(e.text)) && !exc.some(r => r.test(e.text)));
+    const hits = ev.filter(e =>
+      (!groups.length || groups.includes(String(e.group || '').toUpperCase())) &&
+      (!inc.length || inc.some(r => r.test(e.text))) &&
+      !exc.some(r => r.test(e.text)));
     const min = p.min || 1;
     if (hits.length >= min) return { ok: true, detail: hits.length + ' evento(s): ' + hits[0].text.slice(0, 120) };
     const why = ev.siemError ? ' (eventos: ' + ev.siemError + ')' : '';
@@ -220,4 +227,10 @@ async function runChecks(api, checks, opts) {
   return { ok: results.length > 0 && results.every(r => r.ok), checks: results, checked_at: new Date().toISOString() };
 }
 
-module.exports = { runChecks, CHECK_TYPES: Object.keys(CHECKS) };
+// Diagnóstico para el instructor: eventos y alertas recientes de la consola.
+async function listEvents(api, opts) {
+  const ev = await createContext(api, opts).events();
+  return { items: ev.map(e => ({ src: e.src, group: e.group, type: e.type, text: e.text.slice(0, 200), when: e.when })), siemError: ev.siemError || null, alertError: ev.alertError || null };
+}
+
+module.exports = { runChecks, listEvents, CHECK_TYPES: Object.keys(CHECKS) };
