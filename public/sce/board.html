@@ -232,7 +232,7 @@
   .loading { display: flex; align-items: center; justify-content: center; padding: 40px; color: var(--fg-3); font-size: .9rem; }
 
   /* Toast */
-  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px 20px; color: var(--fg-1); font-size: .88rem; z-index: 200; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transform: translateY(120%); transition: transform .3s ease; max-width: 360px; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px 20px; color: var(--fg-1); font-size: .88rem; z-index: 300; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transform: translateY(120%); transition: transform .3s ease; max-width: 360px; }
   .toast.show { transform: translateY(0); }
   .toast.success { border-color: var(--success); }
   .toast.error { border-color: var(--danger); }
@@ -310,6 +310,17 @@
   .check-list li.fail .det{color:var(--danger)}
   .check-when{font-size:.74rem;color:var(--fg-3);margin-bottom:10px}
   body.lab-locked #validateBtn{display:none !important}
+  /* Paso obligatorio: conectar la consola antes de empezar */
+  .gate{position:fixed;inset:0;z-index:250;background:rgba(6,9,18,.88);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}
+  body.needs-console .gate{display:flex}
+  body.needs-console .levels-container{filter:grayscale(.7) opacity(.45);pointer-events:none}
+  .gate-card{background:var(--bg-1);border:1px solid var(--accent);border-radius:18px;max-width:620px;width:100%;padding:28px 28px 22px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .gate-step{display:inline-block;font-family:var(--font-mono);font-size:.72rem;letter-spacing:1px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px;margin-bottom:12px;text-transform:uppercase}
+  .gate-card h2{font-family:var(--font-display);font-size:1.45rem;margin:0 0 8px}
+  .gate-card p{color:var(--fg-2);font-size:.92rem;line-height:1.55;margin:0 0 14px}
+  .gate-card .sx-steps{margin-bottom:16px}
+  .gate-card .sx-form{grid-template-columns:1fr}
+  .gate-card .sx-btn{justify-content:center;padding:12px 16px;font-size:.95rem}
 </style>
 </head>
 <body>
@@ -729,6 +740,7 @@ function renderLevels() {
 // MODAL
 // ─────────────────────────────────────────────────────────────────────
 async function openMission(id) {
+  if (document.body.classList.contains('needs-console')) { updateConsoleGate(); return; }
   const ch = STATE.challenges.find(c => c.id === id);
   if (!ch) return;
   STATE.currentMission = ch;
@@ -1036,6 +1048,7 @@ function renderSophosPanel(errMsg) {
   const body = document.getElementById('sxBody');
   const panel = document.getElementById('sxPanel');
   if (!st || !body) return;
+  updateConsoleGate();
   panel.classList.toggle('on', !!sx.connected && sx.status !== 'error');
   if (sx.connected) {
     const err = sx.status === 'error';
@@ -1073,11 +1086,32 @@ function renderSophosPanel(errMsg) {
   lucide.createIcons();
 }
 
-async function connectSophos() {
-  const id = (document.getElementById('sxClientId').value || '').trim();
-  const secret = (document.getElementById('sxSecret').value || '').trim();
-  if (!id || !secret) { renderSophosPanel('Pega el Client ID y el Client Secret.'); return; }
-  const btn = document.getElementById('sxConnectBtn');
+// Mientras la consola no esté conectada, el participante no puede empezar.
+function consoleRequired() {
+  const st = STATE.status || (STATE.me && STATE.me.status);
+  if (st === 'finished' || st === 'stopped' || document.body.classList.contains('lab-locked')) return false;
+  return STATE.challenges.some(c => c.validation_mode && c.validation_mode !== 'evidence');
+}
+function updateConsoleGate() {
+  const need = consoleRequired() && !(STATE.sophos && STATE.sophos.connected);
+  document.body.classList.toggle('needs-console', need);
+  if (need) setTimeout(() => { const i = document.getElementById('gateClientId'); if (i && !i.value) i.focus(); }, 50);
+}
+
+async function connectSophos(src) {
+  const gate = src === 'gate';
+  const id = (document.getElementById(gate ? 'gateClientId' : 'sxClientId').value || '').trim();
+  const secret = (document.getElementById(gate ? 'gateSecret' : 'sxSecret').value || '').trim();
+  const fail = msg => {
+    if (gate) {
+      const e = document.getElementById('gateErr'); e.textContent = msg; e.style.display = 'block';
+      const b = document.getElementById('gateConnectBtn'); b.disabled = false;
+      b.innerHTML = '<i data-lucide="plug" style="width:16px;height:16px"></i> Conectar mi consola'; lucide.createIcons();
+    } else renderSophosPanel(msg);
+  };
+  if (!id || !secret) { fail('Pega el Client ID y el Client Secret.'); return; }
+  if (gate) document.getElementById('gateErr').style.display = 'none';
+  const btn = document.getElementById(gate ? 'gateConnectBtn' : 'sxConnectBtn');
   btn.disabled = true; btn.textContent = 'Conectando…';
   try {
     const res = await fetch(API_BASE + '/sophos/connect', {
@@ -1085,12 +1119,13 @@ async function connectSophos() {
       body: JSON.stringify({ participant_id: STATE.participantId, client_id: id, client_secret: secret })
     });
     const data = await res.json();
-    if (!data.ok) { renderSophosPanel(data.message || data.error || 'No se pudo conectar'); return; }
+    if (!data.ok) { fail(data.message || data.error || 'No se pudo conectar'); return; }
     STATE.sophos = data;
+    if (gate) { document.getElementById('gateClientId').value = ''; document.getElementById('gateSecret').value = ''; }
     renderSophosPanel();
-    showToast('Consola conectada ✓', 'success');
+    showToast('Consola conectada ✓ Ya puedes empezar las misiones', 'success');
   } catch (e) {
-    renderSophosPanel('Error de red: ' + e.message);
+    fail('Error de red: ' + e.message);
   }
 }
 window.connectSophos = connectSophos;
@@ -1273,5 +1308,25 @@ document.getElementById('modalOverlay').addEventListener('click', e => {
 
 init();
 </script>
+<div class="gate" id="consoleGate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-card">
+    <span class="gate-step">Paso obligatorio para empezar</span>
+    <h2 id="gateTitle">Conecta tu consola de Sophos Fusion</h2>
+    <p>El laboratorio comprueba cada misión directamente en <b>tu propia consola trial</b>. Hasta que la conectes no puedes abrir ni validar misiones.</p>
+    <ol class="sx-steps">
+      <li>Entra a tu consola trial de <b>Sophos Fusion</b> (si no la tienes, actívala con tu correo)</li>
+      <li>Ve a <b>Ajustes globales → Administración de credenciales de API</b> (API Credentials Management) y pulsa <b>Agregar credencial</b></li>
+      <li>Ponle un nombre (por ejemplo <b>labsdomo</b>) y elige el rol <b>Service Principal Read-Only</b></li>
+      <li>Copia el <b>Client ID</b> y el <b>Client Secret</b> (el secreto solo se muestra una vez) y pégalos aquí</li>
+    </ol>
+    <div class="sx-form">
+      <input id="gateClientId" placeholder="Client ID (xxxxxxxx-xxxx-…)" autocomplete="off" spellcheck="false">
+      <input id="gateSecret" type="password" placeholder="Client Secret" autocomplete="off" spellcheck="false">
+      <button class="sx-btn" id="gateConnectBtn" onclick="connectSophos('gate')"><i data-lucide="plug" style="width:16px;height:16px"></i> Conectar mi consola</button>
+    </div>
+    <div class="sx-err" id="gateErr" style="display:none"></div>
+    <div class="sx-note">Cada participante usa su propia consola: una consola no se puede conectar a dos personas. El laboratorio solo lee, tu credencial se guarda cifrada y se borra al terminar.</div>
+  </div>
+</div>
 </body>
 </html>
